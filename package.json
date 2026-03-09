@@ -1,0 +1,33 @@
+{
+  "name": "anonymous.layerawarelogging",
+  "version": "1.0.0",
+  "displayName": "Layer Aware Logging",
+  "description": "Layer Aware Logging",
+  "unity": "2022.3",
+  "unityRelease": "62f1",
+  "documentationUrl": "",
+  "changelogUrl": "",
+  "licensesUrl": "",
+  "dependencies": {
+    "com.unity.xr.management": "4.5.3",
+    "com.unity.xr.openxr": "1.14.3",
+    "com.meta.xr.sdk.core": "81.0.0",
+    "com.meta.xr.sdk.interaction.ovr": "81.0.0",
+    "com.unity.burst": "1.8.18",
+    "com.unity.textmeshpro": "3.0.6",
+    "com.unity.ugui": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Tracking Sample Scene",
+      "description": "Contains sample scene for body, face, and eye tracking.",
+      "path": "Samples/SamplesTracking"
+    }
+  ],
+  "keywords": [
+    "Record"
+  ],
+  "author": {
+    "name": "Anonymous"
+  }
+}

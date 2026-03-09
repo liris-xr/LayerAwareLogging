@@ -140,7 +140,7 @@ public class FaceExprLayer3 : MonoBehaviour
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# FaceExprLayer3 — Meta Face Tracking Layer 3 (final applied blendshape weights)");
+        _writer.WriteLine("# FaceExprLayer3 â€” Meta Face Tracking Layer 3 (final applied blendshape weights)");
         _writer.WriteLine("# source: SkinnedMeshRenderer.GetBlendShapeWeight()");
         _writer.WriteLine("# sample: LateUpdate() (attempts to run after FaceDriver.Update)");
         _writer.WriteLine("# weights: typically 0..100 (Unity blendshape weight units)");
