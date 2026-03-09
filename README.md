@@ -3,11 +3,9 @@
 
 This Unity Plugin `LayerAwareLogging` operationalizes the proposed XR data pipeline taxonomy for the Meta Quest HMD devices (specifically the Quest Pro which allows eye, face, and body tracking).
 
-## XR Data Pipeline in This Plugin
+## Data Flow (Quest-Focused Example)
 
 For the Quest Pro, behavrioal tracking data propagates through the pipeline shown in the following figure. 
-
-### Data Flow (Quest-Focused Example)
 
 
 ## Setup (Unity Project)
