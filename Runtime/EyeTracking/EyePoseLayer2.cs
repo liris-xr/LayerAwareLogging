@@ -22,7 +22,6 @@ public class EyeGazeLayer2 : MonoBehaviour
     [Header("Output")]
     public string sessionTag = "eye_L2";
     public int flushEveryNLines = 400;
-    public int logcatEveryNSamples = 120;
 
     string _filePath;
     StreamWriter _writer;
@@ -31,7 +30,6 @@ public class EyeGazeLayer2 : MonoBehaviour
     readonly ConcurrentQueue<string> _queue = new ConcurrentQueue<string>();
 
     int _sinceStart = 0;
-    int _emitted = 0;
     long _seq = 0;
 
     OVRPlugin.EyeGazesState _eyeGazesState;
@@ -96,10 +94,6 @@ public class EyeGazeLayer2 : MonoBehaviour
             headP, headQ, headPosValid, headOriValid, headPresent);
         WriteEyeRow(tSec, frame, seq, unityRt, "R", ok ? (OVRPlugin.EyeGazeState?)_eyeGazesState.EyeGazes[1] : null,
             headP, headQ, headPosValid, headOriValid, headPresent);
-
-        _emitted++;
-        if (logcatEveryNSamples > 0 && (_emitted % logcatEveryNSamples == 0))
-            Debug.Log($"[EyeL1] t={tSec:F3}s frame={frame} ok={(ok ? 1 : 0)} emitted={_emitted}");
     }
 
     void WriteEyeRow(

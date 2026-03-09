@@ -900,6 +900,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1070385755}
+    - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1070385756}
+    - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1070385757}
   m_SourcePrefab: {fileID: 100100000, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
 --- !u!4 &190110477 stripped
 Transform:
@@ -6499,8 +6505,46 @@ MonoBehaviour:
   jointSet: 1
   step: -1
   preferOvrClock: 1
-  sessionTag: session1
+  sessionTag: session0
   flushEveryNLines: 400
+--- !u!114 &1070385756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 142418668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dba6ef2f15a090645a02ee0f337e0bb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sampleEveryNFrames: 1
+  warmupFrames: 30
+  sampleAtEndOfFrame: 1
+  step: -1
+  preferOvrClock: 1
+  sessionTag: session0
+  flushEveryNLines: 400
+--- !u!114 &1070385757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 142418668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44d18580a99796c4085e73c7ca8543ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sampleEveryNFrames: 1
+  warmupFrames: 30
+  step: -1
+  preferOvrClock: 1
+  sessionTag: session0
+  flushEveryNLines: 400
+  logcatEveryNSamples: 120
 --- !u!1 &1093935099
 GameObject:
   m_ObjectHideFlags: 0

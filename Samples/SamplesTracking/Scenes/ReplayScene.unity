@@ -241,7 +241,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1082738179}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!20 &1082738181
 Camera:
   m_ObjectHideFlags: 0
@@ -249,7 +249,7 @@ Camera:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1082738179}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_ClearFlags: 1
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
@@ -3098,7 +3098,7 @@ MonoBehaviour:
   - {fileID: 7034247437374214220}
   - {fileID: 2193189928539561999}
   _weightsProvider: {fileID: 2581922744300194140}
-  _rigType: 1
+  _rigType: 0
 --- !u!4 &5727202742502772989
 Transform:
   m_ObjectHideFlags: 0
@@ -3241,8 +3241,10 @@ GameObject:
   - component: {fileID: 6858357305458671874}
   - component: {fileID: 5707773163064773047}
   - component: {fileID: 1650050303313649337}
-  - component: {fileID: 6858357305458671875}
   - component: {fileID: 6858357305458671876}
+  - component: {fileID: 6858357305458671875}
+  - component: {fileID: 6858357305458671877}
+  - component: {fileID: 6858357305458671878}
   m_Layer: 11
   m_Name: RealisticCharacterMirrored
   m_TagString: Untagged
@@ -3880,12 +3882,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 12d16ca6764934644a46b46fa7ad70aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: df52a33e3e67680498b817266d7dbfb0, type: 3}
+  csvText: {fileID: 4900000, guid: c0f551683bfebb54b952a01e77bf919d, type: 3}
   animator: {fileID: 6858357305458671876}
   applyHips: 1
   useHipsLocal: 1
@@ -3919,6 +3921,47 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &6858357305458671877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6081573692689718200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5472d30552f670c408463f537dacd5c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  csvText: {fileID: 4900000, guid: 78de10fb3ec9f2a4c82a33c99f32ba7a, type: 3}
+  playOnStart: 1
+  loop: 1
+  playbackSpeed: 1
+  preferOvrTimestamp: 1
+  startTimeOffset: 0
+  verbose: 1
+--- !u!114 &6858357305458671878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6081573692689718200}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee963cc555aed2f4e9603a228385614c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  csvText: {fileID: 4900000, guid: b9243fb474fcacf45be00b65f83adf9a, type: 3}
+  meshes:
+  - {fileID: 7034247437374214220}
+  - {fileID: 2193189928539561999}
+  playOnStart: 1
+  loop: 1
+  playbackSpeed: 1
+  preferOvrTimestamp: 1
+  startTimeOffset: 0
+  verbose: 1
 --- !u!4 &6859457559569239130
 Transform:
   m_ObjectHideFlags: 0

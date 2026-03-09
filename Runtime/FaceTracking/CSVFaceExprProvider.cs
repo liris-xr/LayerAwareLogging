@@ -5,11 +5,10 @@ using System.IO;
 using UnityEngine;
 
 [DefaultExecutionOrder(-6000)]
-public class CSVFaceProvider : MonoBehaviour
+public class CSVFaceExprProvider : MonoBehaviour
 {
     [Header("CSV Source (Face Layer 3)")]
     public TextAsset csvText;
-    public string csvPath; // absolute or relative to Application.persistentDataPath
 
     [Header("Meshes to drive")]
     public SkinnedMeshRenderer[] meshes;
@@ -143,20 +142,7 @@ public class CSVFaceProvider : MonoBehaviour
 
     bool LoadCsv()
     {
-        string text = null;
-
-        if (!string.IsNullOrEmpty(csvPath))
-        {
-            var p = csvPath;
-            if (!Path.IsPathRooted(p)) p = Path.Combine(Application.persistentDataPath, p);
-            if (!File.Exists(p))
-            {
-                Debug.LogError("[CSVFaceProvider] CSV not found: " + p);
-                return false;
-            }
-            text = File.ReadAllText(p);
-        }
-        else if (csvText != null) text = csvText.text;
+        string text = csvText.text;
 
         if (string.IsNullOrEmpty(text)) return false;
 

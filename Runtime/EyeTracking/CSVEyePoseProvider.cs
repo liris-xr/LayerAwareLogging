@@ -15,7 +15,6 @@ public class CSVEyePoseProvider : MonoBehaviour
 {
     [Header("CSV Source (EyePoseLayer3)")]
     public TextAsset csvText;
-    public string csvPath; // absolute or relative to Application.persistentDataPath
 
     [Header("Playback")]
     public bool playOnStart = true;
@@ -139,14 +138,7 @@ public class CSVEyePoseProvider : MonoBehaviour
 
     bool LoadCsv()
     {
-        string text = null;
-        if (!string.IsNullOrEmpty(csvPath))
-        {
-            var p = Path.IsPathRooted(csvPath) ? csvPath : Path.Combine(Application.persistentDataPath, csvPath);
-            if (!File.Exists(p)) return false;
-            text = File.ReadAllText(p);
-        }
-        else if (csvText != null) text = csvText.text;
+        string text = csvText.text;
 
         if (string.IsNullOrEmpty(text)) return false;
 
