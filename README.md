@@ -1,3 +1,5 @@
+> **Draft Status**  
+> This repository provides a first version implementation of the proposed XR data pipeline. More supporting examples will be added for camera ready submission.
 
 ## Introduction
 
@@ -6,7 +8,7 @@ This Unity Plugin `LayerAwareLogging` operationalizes the proposed XR data pipel
 ## Data Flow (Quest-Focused Example)
 
 For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure. 
-
+(to add figure here)
 
 ## Setup (Unity Project)
 
@@ -17,26 +19,12 @@ For the Quest Pro, behavioral tracking data propagates through the pipeline show
 5. Open TrackingSceneLayer2 (before post-processing and retargeting) or TrackingSceneLayer3 (after post-processing and retargeting)
 6. Connect the Meta Quest Pro 
 7. Go to Build Settings -> Build and Run 
+8. Once the app starts, data gets logged automatically to CSV files located in the application data folder.
 
-## Offline Replay (Only works for Layer 3 - after retargeting)
-1. In Assets -> Samples -> Open ReplayScene
-2. 
+In your project settings, make sure to enable the Eye Gaze Profile and accept the automatic fixes proposed by the Meta SDK.
 
-## Repository Structure (Quick Reference)
-
-- `HmdPoseLayer2.cs`
-- `ControllersPoseLayer2.cs`
-- `SystemMetaData.cs`
-- `EyeTracking/`
-	- `CSVEyePoseProvider.cs`
-	- `EyePoseLayer2.cs`
-	- `EyePoseLayer3.cs`
-- `FaceTracking/`
-	- `CSVFaceExprProvider.cs`
-	- `FaceExprLayer2.cs`
-	- `FaceExprLayer3.cs`
-- `BodyTracking/`
-	- `CSVBodyPoseProvider.cs`
-	- `BodyPoseLayer2.cs`
-	- `BodyPoseLayer3.cs`
-
+## Offline Replay (for Layer 3 - after retargeting)
+1. Go to Assets -> Samples -> Layer Aware Logging -> 1.0.0 -> Tracking Sample Scene -> Scenes
+2. Open ReplayScene
+3. On the RealisticCharacter, set the CSV Text properties in the different pose providers to your CSV files.
+4. When starting the application, the logged data will be played back on the avatar.

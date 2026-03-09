@@ -3082,23 +3082,6 @@ Transform:
   - {fileID: 1505592701832634998}
   m_Father: {fileID: 1853927940568922092}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5707773163064773047
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a1e977b6f57644845aeabbaf848f66bf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  _meshes:
-  - {fileID: 7034247437374214220}
-  - {fileID: 2193189928539561999}
-  _weightsProvider: {fileID: 2581922744300194140}
-  _rigType: 0
 --- !u!4 &5727202742502772989
 Transform:
   m_ObjectHideFlags: 0
@@ -3239,14 +3222,13 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6858357305458671874}
-  - component: {fileID: 5707773163064773047}
   - component: {fileID: 1650050303313649337}
   - component: {fileID: 6858357305458671876}
   - component: {fileID: 6858357305458671875}
   - component: {fileID: 6858357305458671877}
   - component: {fileID: 6858357305458671878}
   m_Layer: 11
-  m_Name: RealisticCharacterMirrored
+  m_Name: RealisticCharacter
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3882,12 +3864,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 12d16ca6764934644a46b46fa7ad70aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: c0f551683bfebb54b952a01e77bf919d, type: 3}
+  csvText: {fileID: 4900000, guid: 3d95f6b8e555296428a7f6035f8ba5a6, type: 3}
   animator: {fileID: 6858357305458671876}
   applyHips: 1
   useHipsLocal: 1
@@ -3928,7 +3910,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5472d30552f670c408463f537dacd5c5, type: 3}
   m_Name: 
@@ -3947,12 +3929,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ee963cc555aed2f4e9603a228385614c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: b9243fb474fcacf45be00b65f83adf9a, type: 3}
+  csvText: {fileID: 4900000, guid: 1d9da1838b8b32a42b47ed39fab83969, type: 3}
   meshes:
   - {fileID: 7034247437374214220}
   - {fileID: 2193189928539561999}
