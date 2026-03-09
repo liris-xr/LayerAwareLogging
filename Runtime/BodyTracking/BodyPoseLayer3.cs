@@ -34,12 +34,12 @@ public class BodyPoseLayer3 : MonoBehaviour
     [Min(1)] public int flushEveryNLines = 400;
 
     // ---------------- internals ----------------
-    private static readonly HumanBodyBones[] BoneOrder =
+    private static readonly HumanBodyBones[] JointOrder =
         Enumerable.Range(0, (int)HumanBodyBones.LastBone)
                   .Select(i => (HumanBodyBones)i)
                   .ToArray();
 
-    private Transform[] _boneTransforms;
+    private Transform[] _jointTransforms;
     private Transform _hips;
 
     private string _filePath;
@@ -65,7 +65,7 @@ public class BodyPoseLayer3 : MonoBehaviour
             return;
         }
 
-        CacheBones();
+        CacheJoints();
         InitWriter();
 
         _running = true;
@@ -115,11 +115,11 @@ public class BodyPoseLayer3 : MonoBehaviour
         }
     }
 
-    private void CacheBones()
+    private void CacheJoints()
     {
-        _boneTransforms = new Transform[BoneOrder.Length];
-        for (int i = 0; i < BoneOrder.Length; i++)
-            _boneTransforms[i] = animator.GetBoneTransform(BoneOrder[i]);
+        _jointTransforms = new Transform[JointOrder.Length];
+        for (int i = 0; i < JointOrder.Length; i++)
+            _jointTransforms[i] = animator.GetBoneTransform(JointOrder[i]);
 
         _hips = animator.GetBoneTransform(HumanBodyBones.Hips);
     }
@@ -140,26 +140,29 @@ public class BodyPoseLayer3 : MonoBehaviour
         int bodyValid = (characterRetargeter != null && characterRetargeter.IsValid) ? 1 : 0;
         string avatarName = animator.avatar != null ? animator.avatar.name : "unknown";
 
-        // World + hips-local to support replay that’s robust to world origin drift.
+        // World + hips-local to support replay that's robust to world origin drift.
         Quaternion hipsRot = _hips ? _hips.rotation : Quaternion.identity;
         Vector3 hipsPos = _hips ? _hips.position : Vector3.zero;
         Quaternion invHipsRot = Quaternion.Inverse(hipsRot);
 
-        for (int i = 0; i < BoneOrder.Length; i++)
+        var jointCount = JointOrder.Length;
+        
+        for (int i = 0; i < JointOrder.Length; i++)
         {
-            var bone = BoneOrder[i];
-            var tr = _boneTransforms[i];
+            var joint = JointOrder[i];
+            var tr = _jointTransforms[i];
 
             if (!tr)
             {
                 Enqueue(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
+                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},{9},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
                     tSec, frame, seq, unityRt,
                     0,                 // hasData
                     bodyValid,
                     EscapeCsv(avatarName),
-                    EscapeCsv(bone.ToString()),
+                    jointCount,
+                    EscapeCsv(joint.ToString()),
                     i
                 ));
                 continue;
@@ -175,14 +178,15 @@ public class BodyPoseLayer3 : MonoBehaviour
 
             Enqueue(string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8}," +
-                "{9:F6},{10:F6},{11:F6},{12:F7},{13:F7},{14:F7},{15:F7}," +
-                "{16:F6},{17:F6},{18:F6},{19:F7},{20:F7},{21:F7},{22:F7}",
+                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},{9}," +
+                "{10:F6},{11:F6},{12:F6},{13:F7},{14:F7},{15:F7},{16:F7}," +
+                "{17:F6},{18:F6},{19:F6},{20:F7},{21:F7},{22:F7},{23:F7}",
                 tSec, frame, seq, unityRt,
                 1,                 // hasData
                 bodyValid,
                 EscapeCsv(avatarName),
-                EscapeCsv(bone.ToString()),
+                jointCount,
+                EscapeCsv(joint.ToString()),
                 i,
                 // world
                 pW.x, pW.y, pW.z,
@@ -205,17 +209,17 @@ public class BodyPoseLayer3 : MonoBehaviour
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# BodyPoseLayer3 — Meta SDK Layer 4");
-        _writer.WriteLine("# source: Humanoid Animator bone transforms (post-retarget, post-animation)");
+        _writer.WriteLine("# BodyPoseLayer3 â€“ Meta SDK Layer 4");
+        _writer.WriteLine("# source: Humanoid Animator joint transforms (post-retarget, post-animation)");
         _writer.WriteLine("# sample: End-of-frame (WaitForEndOfFrame) by default");
         _writer.WriteLine("# time: tSec=OVRPlugin.GetTimeInSeconds() + unityRealtimeSec + Time.frameCount + seq");
         _writer.WriteLine("# coords: Unity world + hips-local (for replay / drift-robustness)");
         _writer.WriteLine("# bodyValid: CharacterRetargeter.IsValid when available (else 0)");
-        _writer.WriteLine("# note: bones missing on the avatar are logged as NA rows (hasData=0)");
-        _writer.WriteLine("# boneOrder=" + string.Join(",", BoneOrder.Select((b, i) => $"{i}:{b}")));
+        _writer.WriteLine("# note: joints missing on the avatar are logged as NA rows (hasData=0)");
+        _writer.WriteLine("# jointOrder=" + string.Join(",", JointOrder.Select((j, i) => $"{i}:{j}")));
         _writer.WriteLine(
             "tSec,frame,seq,unityRealtimeSec," +
-            "hasData,bodyValid,avatarName,boneName,boneIndex," +
+            "hasData,bodyValid,avatarName,jointCount,jointName,jointIndex," +
             "pxW,pyW,pzW,qxW,qyW,qzW,qwW," +
             "pxH,pyH,pzH,qxH,qyH,qzH,qwH"
         );

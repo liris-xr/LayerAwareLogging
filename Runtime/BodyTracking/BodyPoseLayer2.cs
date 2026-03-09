@@ -105,7 +105,7 @@ public class BodyPoseLayer2 : MonoBehaviour
         {
             Enqueue(string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},{9},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
+                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},{9},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
                 tSec, frame, seq, unityRt,
                 hasData, EscapeCsv(reason),
                 EscapeCsv(jointSet.ToString()),
@@ -114,8 +114,7 @@ public class BodyPoseLayer2 : MonoBehaviour
                 -1,               // skeletonChangedCount
                 -1.0,             // bodyStateTimeSec
                 "NA",             // fidelity
-                "NA",             // calibrationStatus
-                                  // joint fields
+                                  // joint count
                                   // jointIndex,jointName,posValid,oriValid,px,py,pz,qx,qy,qz,qw
                                   // will be NA
                                   // (kept as placeholders in the format string)
@@ -131,9 +130,7 @@ public class BodyPoseLayer2 : MonoBehaviour
         double bodyStateTime = _bodyState.Time;
 
         string fidelityStr = "NA";
-        string calibStr = "NA";
         try { fidelityStr = _bodyState.Fidelity.ToString(); } catch { }
-        try { calibStr = _bodyState.CalibrationStatus.ToString(); } catch { }
 
         var joints = _bodyState.JointLocations;
         int jointCount = joints.Length;
@@ -149,7 +146,7 @@ public class BodyPoseLayer2 : MonoBehaviour
 
             Enqueue(string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F3},{9},{10:F6},{11},{12},{13},{14},{15},{16:F6},{17:F6},{18:F6},{19:F7},{20:F7},{21:F7},{22:F7}",
+                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F3},{9},{10:F6},{11},{12},{13},{14},{15:F6},{16:F6},{17:F6},{18:F7},{19:F7},{20:F7},{21:F7}",
                 tSec, frame, seq, unityRt,
                 hasData, EscapeCsv(reason),
                 EscapeCsv(jointSet.ToString()),
@@ -157,7 +154,6 @@ public class BodyPoseLayer2 : MonoBehaviour
                 skeletonChanged,
                 bodyStateTime,
                 EscapeCsv(fidelityStr),
-                EscapeCsv(calibStr),
                 jointCount,
                 i,
                 EscapeCsv(jointName),
@@ -200,7 +196,7 @@ public class BodyPoseLayer2 : MonoBehaviour
             "tSec,frame,seq,unityRealtimeSec," +
             "hasData,reason," +
             "skeletonType," +
-            "confidence,skeletonChangedCount,bodyStateTimeSec,fidelity,calibrationStatus," +
+            "confidence,skeletonChangedCount,bodyStateTimeSec,fidelity," +
             "jointCount,jointIndex,jointName,posValid,oriValid,px,py,pz,qx,qy,qz,qw"
         );
         _writer.Flush();
