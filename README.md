@@ -5,16 +5,18 @@ This Unity Plugin `LayerAwareLogging` operationalizes the proposed XR data pipel
 
 ## Data Flow (Quest-Focused Example)
 
-For the Quest Pro, behavrioal tracking data propagates through the pipeline shown in the following figure. 
+For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure. 
 
 
 ## Setup (Unity Project)
 
 1. Create a new Unity Project (Select the Universal 3D template)
 2. Inside your project, go to Window -> Package Manager -> Add Package from git URL -> Paste this repo's GitHub link
-3. In Assets -> Samples -> Open TrackingSceneLayer2 or Layer 3
-4. Connect the Meta Quest Pro 
-5. Go to Build Settings -> Build and Run 
+3. After installation, import the plugin samples from the Samples tab
+4. Go to Assets -> Samples -> Layer Aware Logging -> 1.0.0 -> Tracking Sample Scene -> Scenes
+5. Open TrackingSceneLayer2 (before post-processing and retargeting) or TrackingSceneLayer3 (after post-processing and retargeting)
+6. Connect the Meta Quest Pro 
+7. Go to Build Settings -> Build and Run 
 
 ## Offline Replay (Only works for Layer 3 - after retargeting)
 1. In Assets -> Samples -> Open ReplayScene

@@ -218,7 +218,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
         var bySeq = new Dictionary<long, Frame>(2048);
 
         int ci_tSec = -1, ci_frame = -1, ci_seq = -1, ci_unityRt = -1;
-        int ci_hasData = -1, ci_bodyValid = -1, ci_avatar = -1, ci_boneName = -1, ci_boneIndex = -1;
+        int ci_hasData = -1, ci_bodyValid = -1, ci_avatar = -1, ci_jointName = -1, ci_jointIndex = -1;
         int ci_pxW = -1, ci_pyW = -1, ci_pzW = -1, ci_qxW = -1, ci_qyW = -1, ci_qzW = -1, ci_qwW = -1;
         int ci_pxH = -1, ci_pyH = -1, ci_pzH = -1, ci_qxH = -1, ci_qyH = -1, ci_qzH = -1, ci_qwH = -1;
 
@@ -247,8 +247,8 @@ public class CSVBodyPoseProvider : MonoBehaviour
                         case "hasData": ci_hasData = i; break;
                         case "bodyValid": ci_bodyValid = i; break;
                         case "avatarName": ci_avatar = i; break;
-                        case "boneName": ci_boneName = i; break;
-                        case "boneIndex": ci_boneIndex = i; break;
+                        case "jointName": ci_jointName = i; break;
+                        case "jointIndex": ci_jointIndex = i; break;
 
                         case "pxW": ci_pxW = i; break;
                         case "pyW": ci_pyW = i; break;
@@ -295,7 +295,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
             }
 
             int hasData = GetInt(cols, ci_hasData, 0);
-            string boneName = GetString(cols, ci_boneName);
+            string boneName = GetString(cols, ci_jointName);
 
             if (!Enum.TryParse(boneName, out HumanBodyBones bone))
                 continue;
