@@ -3885,7 +3885,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12d16ca6764934644a46b46fa7ad70aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: 6a9004450ad1eb2449ea013d025bf940, type: 3}
+  csvText: {fileID: 4900000, guid: df52a33e3e67680498b817266d7dbfb0, type: 3}
   animator: {fileID: 6858357305458671876}
   applyHips: 1
   useHipsLocal: 1
