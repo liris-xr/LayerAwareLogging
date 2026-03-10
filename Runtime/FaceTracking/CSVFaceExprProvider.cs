@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 
-public class CSVFaceProvider : MonoBehaviour
+public class CSVFaceExprProvider : MonoBehaviour
 {
     [Header("CSV Source (Face Layer 3)")]
     public TextAsset csvText;
