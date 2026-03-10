@@ -4,11 +4,10 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 
-[DefaultExecutionOrder(-5000)]
 public class CSVBodyPoseProvider : MonoBehaviour
 {
     [Header("CSV Source (BodyPoseLayer3)")]
-    public TextAsset csvText;
+    public TextAsset csvText; 
 
     [Header("Target Avatar")]
     public Animator animator; // must be humanoid
@@ -22,7 +21,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
     [Header("What to Drive")]
     public bool drivePosition = true;
     public bool driveRotation = true;
-    [Tooltip("If true, skip driving eye bones (LeftEye/RightEye). Useful when eye pose is driven separately.")]
+    [Tooltip("If true, skip driving eye joints (LeftEye/RightEye), that becomes important when the CSVEyePoseProvider (eye data CSV) is also active.")]
     public bool excludeEyes = true;
 
     [Header("Playback")]
@@ -35,7 +34,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
     [Header("Diagnostics")]
     public bool verbose = true;
 
-    class BoneSample
+    class JointSample
     {
         public bool hasData;
         public Vector3 pW; public Quaternion qW;
@@ -50,12 +49,11 @@ public class CSVBodyPoseProvider : MonoBehaviour
         public long seq;
         public int bodyValid;
 
-        // keyed by HumanBodyBones enum
-        public Dictionary<HumanBodyBones, BoneSample> bone = new Dictionary<HumanBodyBones, BoneSample>(64);
+        public Dictionary<HumanBodyBones, JointSample> joints = new Dictionary<HumanBodyBones, JointSample>(64);
     }
 
     private readonly List<Frame> _frames = new List<Frame>(2048);
-    private Transform[] _boneTr; // cache
+    private Transform[] _jointTr; // cache
     private Transform _hips;
 
     private bool _loaded;
@@ -68,16 +66,16 @@ public class CSVBodyPoseProvider : MonoBehaviour
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (animator == null || !animator.isHuman)
         {
-            Debug.LogError("[CSVBodyPoseReplay] Missing humanoid Animator.");
+            Debug.LogError("[CSVBodyPoseProvider] Missing humanoid Animator.");
             enabled = false;
             return;
         }
 
-        CacheBones();
+        CacheJoints();
 
         if (!LoadCsv() || _frames.Count == 0)
         {
-            Debug.LogError("[CSVBodyPoseReplay] Failed to load CSV or empty.");
+            Debug.LogError("[CSVBodyPoseProvider] Failed to load CSV or empty. Assign a TextAsset to csvText.");
             enabled = false;
             return;
         }
@@ -89,8 +87,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
         _t0Realtime = Time.realtimeSinceStartupAsDouble;
         _loaded = true;
 
-        if (verbose)
-            Debug.Log($"[CSVBodyPoseReplay] Loaded {_frames.Count} frames t=[{_tStart:F3}..{_tEnd:F3}] useHipsLocal={useHipsLocal}");
+        if (verbose) Debug.Log($"[CSVBodyPoseProvider] Loaded {_frames.Count} frames t=[{_tStart:F3}..{_tEnd:F3}] useHipsLocal={useHipsLocal}");
     }
 
     void Update()
@@ -112,12 +109,12 @@ public class CSVBodyPoseProvider : MonoBehaviour
     public void Pause() => _playing = false;
     public void Stop() { _playing = false; ApplyFrame(0); }
 
-    void CacheBones()
+    void CacheJoints()
     {
         int n = (int)HumanBodyBones.LastBone;
-        _boneTr = new Transform[n];
+        _jointTr = new Transform[n];
         for (int i = 0; i < n; i++)
-            _boneTr[i] = animator.GetBoneTransform((HumanBodyBones)i);
+            _jointTr[i] = animator.GetBoneTransform((HumanBodyBones)i);
 
         _hips = animator.GetBoneTransform(HumanBodyBones.Hips);
     }
@@ -149,46 +146,34 @@ public class CSVBodyPoseProvider : MonoBehaviour
         Quaternion hipsRotW = _hips ? _hips.rotation : Quaternion.identity;
         Vector3 hipsPosW = _hips ? _hips.position : Vector3.zero;
 
-        // If we are applying hips from the recording, we should update hips first.
-        if (applyHips && _hips != null && f.bone.TryGetValue(HumanBodyBones.Hips, out var hipsSample) && hipsSample.hasData)
+        // If we are applying hips from the recording, update hips first.
+        if (applyHips && _hips != null && f.joints.TryGetValue(HumanBodyBones.Hips, out var hipsSample) && hipsSample.hasData)
         {
-            if (useHipsLocal)
-            {
-                // hips-local of hips is basically identity-relative; but your logger computed hips-local relative to hips,
-                // so for Hips itself pH should be ~0 and qH ~identity. So use world columns for hips.
-                if (drivePosition) _hips.position = hipsSample.pW;
-                if (driveRotation) _hips.rotation = hipsSample.qW;
-            }
-            else
-            {
-                if (drivePosition) _hips.position = hipsSample.pW;
-                if (driveRotation) _hips.rotation = hipsSample.qW;
-            }
+            // hips-local of hips is basically identity-relative; use world columns for hips.
+            if (drivePosition) _hips.position = hipsSample.pW;
+            if (driveRotation) _hips.rotation = hipsSample.qW;
 
             hipsRotW = _hips.rotation;
             hipsPosW = _hips.position;
         }
 
-        Quaternion invHipsRotW = Quaternion.Inverse(hipsRotW);
-
-        // Apply every recorded bone
-        foreach (var kv in f.bone)
+        foreach (var kv in f.joints)
         {
-            var bone = kv.Key;
+            var joint = kv.Key;
             var s = kv.Value;
             if (!s.hasData) continue;
 
             // skip hips if we're not applying them
-            if (!applyHips && bone == HumanBodyBones.Hips) continue;
+            if (!applyHips && joint == HumanBodyBones.Hips) continue;
 
-            // === new: optionally skip eye bones so eye CSV provider can drive them ===
-            if (excludeEyes && (bone == HumanBodyBones.LeftEye || bone == HumanBodyBones.RightEye))
+            // optionally skip eye joints so eye provider can drive them
+            if (excludeEyes && (joint == HumanBodyBones.LeftEye || joint == HumanBodyBones.RightEye))
                 continue;
 
-            int bi = (int)bone;
-            if (bi < 0 || bi >= _boneTr.Length) continue;
+            int bi = (int)joint;
+            if (bi < 0 || bi >= _jointTr.Length) continue;
 
-            var tr = _boneTr[bi];
+            var tr = _jointTr[bi];
             if (tr == null) continue;
 
             if (useHipsLocal)
@@ -210,15 +195,20 @@ public class CSVBodyPoseProvider : MonoBehaviour
 
     bool LoadCsv()
     {
-        string text = csvText.text;
+        if (csvText == null)
+        {
+            Debug.LogError("[CSVBodyPoseProvider] No csvText assigned. Assign a TextAsset to csvText.");
+            return false;
+        }
 
+        string text = csvText.text;
         if (string.IsNullOrEmpty(text)) return false;
 
         _frames.Clear();
         var bySeq = new Dictionary<long, Frame>(2048);
 
         int ci_tSec = -1, ci_frame = -1, ci_seq = -1, ci_unityRt = -1;
-        int ci_hasData = -1, ci_bodyValid = -1, ci_avatar = -1, ci_jointName = -1, ci_jointIndex = -1;
+        int ci_hasData = -1, ci_bodyValid = -1, ci_avatar = -1, ci_jointName = -1;
         int ci_pxW = -1, ci_pyW = -1, ci_pzW = -1, ci_qxW = -1, ci_qyW = -1, ci_qzW = -1, ci_qwW = -1;
         int ci_pxH = -1, ci_pyH = -1, ci_pzH = -1, ci_qxH = -1, ci_qyH = -1, ci_qzH = -1, ci_qwH = -1;
 
@@ -247,8 +237,8 @@ public class CSVBodyPoseProvider : MonoBehaviour
                         case "hasData": ci_hasData = i; break;
                         case "bodyValid": ci_bodyValid = i; break;
                         case "avatarName": ci_avatar = i; break;
+                        case "boneName": ci_jointName = i; break;   // legacy
                         case "jointName": ci_jointName = i; break;
-                        case "jointIndex": ci_jointIndex = i; break;
 
                         case "pxW": ci_pxW = i; break;
                         case "pyW": ci_pyW = i; break;
@@ -295,12 +285,12 @@ public class CSVBodyPoseProvider : MonoBehaviour
             }
 
             int hasData = GetInt(cols, ci_hasData, 0);
-            string boneName = GetString(cols, ci_jointName);
+            string jointName = GetString(cols, ci_jointName);
 
-            if (!Enum.TryParse(boneName, out HumanBodyBones bone))
+            if (!Enum.TryParse(jointName, out HumanBodyBones joint))
                 continue;
 
-            var s = new BoneSample();
+            var s = new JointSample();
             s.hasData = hasData != 0;
 
             if (s.hasData)
@@ -312,7 +302,7 @@ public class CSVBodyPoseProvider : MonoBehaviour
                 s.qH = new Quaternion(GetFloat(cols, ci_qxH, 0), GetFloat(cols, ci_qyH, 0), GetFloat(cols, ci_qzH, 0), GetFloat(cols, ci_qwH, 1));
             }
 
-            f.bone[bone] = s;
+            f.joints[joint] = s;
             bySeq[seq] = f;
         }
 

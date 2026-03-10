@@ -6,24 +6,21 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(10000)]
 public class ControllersPoseLayer2 : MonoBehaviour
 {
     [Header("Sampling")]
     [Tooltip("Log every N onBeforeRender callbacks.")]
     public int sampleEveryNFrames = 1;
 
-    [Tooltip("Number of initial onBeforeRender callbacks to skip before logging (warmup).")]
-    public int warmupSamples = 5;
+    [Tooltip("Number of initial render callbacks to skip before logging (warmup).")]
+    public int warmupSamples = 30;
 
     [Header("Runtime query")]
-    [Tooltip("Use Step.Render for render-predicted poses (recommended for device-facing pose streams).")]
     public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Output")]
-    public string sessionTag = "controllers_L2";
+    public string sessionTag = "session0";
     public int flushEveryNLines = 200;
-    public int logcatEveryNSamples = 120;
 
     private string _filePath;
     private StreamWriter _writer;
@@ -33,7 +30,6 @@ public class ControllersPoseLayer2 : MonoBehaviour
 
     private int _sampleCounter = 0;
     private int _sinceStart = 0;
-    private int _emitted = 0;
     private long _seq = 0;
 
     void OnEnable()
@@ -61,24 +57,16 @@ public class ControllersPoseLayer2 : MonoBehaviour
 
     private void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "controllers_L2" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"controller_layer2_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"controller_layer2_{safeTag}.csv");
 
         _writer = new StreamWriter(
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false),
             1 << 16);
 
-        _writer.WriteLine("# ControllersPoseLayer2");
-        _writer.WriteLine("# layer: 2");
-        _writer.WriteLine("# source: OVRPlugin.GetNodePose + GetNodeVelocity + GetNodeAngularVelocity (Controller nodes)");
-        _writer.WriteLine("# sampled in: Application.onBeforeRender (render-predicted when step=Render)");
-        _writer.WriteLine("# step=" + step);
-        _writer.WriteLine("# frame: OVR tracking space (NOT Unity world space)");
-        _writer.WriteLine("# units: meters; rotations: quaternions (xyzw); velocities: m/s; angular velocity: rad/s");
-        _writer.WriteLine("# sessionTag=" + sessionTag);
+        // Single header row only (no comment lines)
         _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,side,px,py,pz,qx,qy,qz,qw,linVx,linVy,linVz,angVx,angVy,angVz,posValid,oriValid,present");
         _writer.Flush();
     }
@@ -96,13 +84,6 @@ public class ControllersPoseLayer2 : MonoBehaviour
 
         SampleNode("L", OVRPlugin.Node.ControllerLeft);
         SampleNode("R", OVRPlugin.Node.ControllerRight);
-
-        _emitted++;
-        if (logcatEveryNSamples > 0 && (_emitted % logcatEveryNSamples == 0))
-        {
-            double tSec = SafeGetOvrTimeSeconds();
-            Debug.Log($"[Controllers/L2] t={tSec:F3}s frame={Time.frameCount} emitted={_emitted}");
-        }
     }
 
     private void SampleNode(string side, OVRPlugin.Node node)

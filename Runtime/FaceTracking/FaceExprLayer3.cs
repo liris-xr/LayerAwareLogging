@@ -20,8 +20,8 @@ public class FaceExprLayer3 : MonoBehaviour
     public bool preferOvrClock = true;
 
     [Header("Output")]
-    public string sessionTag = "face_L3";
-    [Min(1)] public int flushEveryNLines = 800;
+    public string sessionTag = "session0";
+    [Min(1)] public int flushEveryNLines = 400;
 
     string _filePath;
     StreamWriter _writer;
@@ -103,7 +103,7 @@ public class FaceExprLayer3 : MonoBehaviour
 
                 Enqueue(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},OK,{4},{5},{6},{7},{8:F6},{9}",
+                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F6}",
                     tSec, frame, seq, unityRt,
                     m,
                     EscapeCsv(smr.name),
@@ -131,20 +131,16 @@ public class FaceExprLayer3 : MonoBehaviour
 
     void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "face_L4D" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"face_layer3_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"face_layer3_{safeTag}.csv");
 
         _writer = new StreamWriter(
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# FaceExprLayer3 — Meta Face Tracking Layer 3 (final applied blendshape weights)");
-        _writer.WriteLine("# source: SkinnedMeshRenderer.GetBlendShapeWeight()");
-        _writer.WriteLine("# sample: LateUpdate() (attempts to run after FaceDriver.Update)");
-        _writer.WriteLine("# weights: typically 0..100 (Unity blendshape weight units)");
-        _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,reason,meshIndex,meshName,blendShapeCount,blendShapeIndex,blendShapeName,weight");
+        // Single header row only (no comment lines)
+        _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,meshIndex,meshName,blendShapeCount,blendShapeIndex,blendShapeName,weight");
         _writer.Flush();
     }
 

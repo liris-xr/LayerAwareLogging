@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(10000)]
 public class HmdPoseLayer2 : MonoBehaviour
 {
     [Header("Sampling")]
@@ -14,16 +13,14 @@ public class HmdPoseLayer2 : MonoBehaviour
     public int sampleEveryNFrames = 1;
 
     [Tooltip("Number of initial render callbacks to skip before logging (warmup).")]
-    public int warmupSamples = 5;
+    public int warmupSamples = 30;
 
     [Header("Runtime query")]
-    [Tooltip("Use Step.Render (render-predicted pose). Recommended for device-facing pose streams.")]
     public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Output")]
-    public string sessionTag = "hmd_L2";
+    public string sessionTag = "session0";
     public int flushEveryNLines = 200;
-    public int logcatEveryNSamples = 120;
 
     private string _filePath;
     private StreamWriter _writer;
@@ -32,7 +29,6 @@ public class HmdPoseLayer2 : MonoBehaviour
     private readonly ConcurrentQueue<string> _queue = new ConcurrentQueue<string>();
 
     private int _sampleCounter = 0;
-    private int _emitted = 0;
     private int _sinceStart = 0;
     private long _seq = 0;
 
@@ -61,24 +57,15 @@ public class HmdPoseLayer2 : MonoBehaviour
 
     private void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "hmd_L2" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"hmd_layer2_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"hmd_layer2_{safeTag}.csv");
 
         _writer = new StreamWriter(
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false),
             1 << 16);
 
-        _writer.WriteLine("# HmdPoseLayer2");
-        _writer.WriteLine("# layer: 2");
-        _writer.WriteLine("# source: OVRPlugin.GetNodePose + GetNodeVelocity + GetNodeAngularVelocity (Head node)");
-        _writer.WriteLine("# sampled in: Application.onBeforeRender (render-predicted when step=Render)");
-        _writer.WriteLine("# step=" + step);
-        _writer.WriteLine("# space: runtime tracking space (NOT Unity world space)");
-        _writer.WriteLine("# units: meters; rotations: quaternions (xyzw); velocities: m/s; angular velocity: rad/s");
-        _writer.WriteLine("# sessionTag=" + sessionTag);
         _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,px,py,pz,qx,qy,qz,qw,linVx,linVy,linVz,angVx,angVy,angVz,posValid,oriValid,present");
         _writer.Flush();
     }
@@ -149,10 +136,6 @@ public class HmdPoseLayer2 : MonoBehaviour
         );
 
         _queue.Enqueue(line);
-
-        _emitted++;
-        if (logcatEveryNSamples > 0 && (_emitted % logcatEveryNSamples == 0))
-            Debug.Log($"[HMD/L2] t={tSec:F3}s frame={frame} posValid={posValid} oriValid={oriValid} present={present} emitted={_emitted}");
     }
 
     private void WriterLoop()

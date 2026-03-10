@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
@@ -7,23 +6,22 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(10000)]
 public class BodyPoseLayer2 : MonoBehaviour
 {
     [Header("Sampling")]
-    [Min(1)] public int sampleEveryNFrames = 1;
-    [Min(0)] public int warmupFrames = 30;
+    [Min(1)] public int sampleEveryNFrames = 1; // sample once every N frames (e.g. 1=every frame, 2=every other frame, etc.)
+    [Min(0)] public int warmupFrames = 30; // skip this many frames at start to allow for stabilization (e.g. of tracking confidence)
 
     [Header("Body Tracking Query (Layer 2)")]
-    public OVRPlugin.BodyJointSet jointSet = OVRPlugin.BodyJointSet.UpperBody;
-    public OVRPlugin.Step step = OVRPlugin.Step.Render; // only Render supported for body state
+    public OVRPlugin.BodyJointSet jointSet = OVRPlugin.BodyJointSet.FullBody; // UpperBody or FullBody
+    public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Timestamp")]
-    public bool preferOvrClock = true;
+    public bool preferOvrClock = true; // if true, use OVRPlugin.GetTimeInSeconds() for timestamps (which is the same clock used by body state time), otherwise use Unity's Time.realtimeSinceStartupAsDouble
 
     [Header("Output")]
-    public string sessionTag = "body_L2";
-    [Min(1)] public int flushEveryNLines = 400;
+    public string sessionTag = "session0"; 
+    [Min(1)] public int flushEveryNLines = 400; // flush the StreamWriter every N lines to balance performance with data safety
 
     private string _filePath;
     private StreamWriter _writer;
@@ -36,18 +34,12 @@ public class BodyPoseLayer2 : MonoBehaviour
 
     private OVRPlugin.BodyState _bodyState;
 
-    // cached environment info (logged once in header)
-    private string _nativeXrApi = "NA";
-    private int _supported = -1;
-    private int _enabled = -1;
-
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
         if (warmupFrames < 0) warmupFrames = 0;
         if (flushEveryNLines < 1) flushEveryNLines = 1;
 
-        CacheEnvironmentInfo();
         InitWriter();
 
         _running = true;
@@ -84,49 +76,41 @@ public class BodyPoseLayer2 : MonoBehaviour
         long seq = Interlocked.Increment(ref _seq);
 
         bool ok = false;
-        string reason = "OK";
-
         try
         {
             ok = OVRPlugin.GetBodyState4(step, jointSet, ref _bodyState);
-            if (!ok) reason = "CALL_FAILED";
-            else if (_bodyState.JointLocations == null || _bodyState.JointLocations.Length == 0) reason = "NO_JOINTS";
         }
         catch
         {
             ok = false;
-            reason = "EXCEPTION";
         }
 
         int hasData = ok ? 1 : 0;
 
-        // Even if no data, emit one row so gaps are explicit.
+        // if no data, emit a single placeholder row so gaps are explicit.
         if (!ok || _bodyState.JointLocations == null || _bodyState.JointLocations.Length == 0)
         {
-            Enqueue(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},{9},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
-                tSec, frame, seq, unityRt,
-                hasData, EscapeCsv(reason),
-                EscapeCsv(jointSet.ToString()),
-                // metadata fields (still write something stable)
-                -1.0f,            // confidence
-                -1,               // skeletonChangedCount
-                -1.0,             // bodyStateTimeSec
-                "NA",             // fidelity
-                                  // joint count
-                                  // jointIndex,jointName,posValid,oriValid,px,py,pz,qx,qy,qz,qw
-                                  // will be NA
-                                  // (kept as placeholders in the format string)
-                ""
-            ));
+            var cols = new string[]
+            {
+                tSec.ToString("F6", CultureInfo.InvariantCulture),
+                frame.ToString(),
+                seq.ToString(),
+                unityRt.ToString("F6", CultureInfo.InvariantCulture),
+                hasData.ToString(),
+                EscapeCsv(jointSet.ToString()),                 // skeletonType
+                (-1.0f).ToString("F3", CultureInfo.InvariantCulture), // confidence
+                (-1).ToString(),                                 // skeletonChangedCount
+                (-1.0).ToString("F6", CultureInfo.InvariantCulture),  // bodyStateTimeSec
+                "NA",                                            // fidelity
+                "0",                                             // jointCount
+                "NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA" // joint placeholders
+            };
+            Enqueue(string.Join(",", cols));
             return;
         }
 
         float confidence = _bodyState.Confidence;
         int skeletonChanged = (int)_bodyState.SkeletonChangedCount;
-
-        // BodyState.Time is a double-ish timestamp coming from runtime; keep it as double.
         double bodyStateTime = _bodyState.Time;
 
         string fidelityStr = "NA";
@@ -146,12 +130,10 @@ public class BodyPoseLayer2 : MonoBehaviour
 
             Enqueue(string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F3},{9},{10:F6},{11},{12},{13},{14},{15:F6},{16:F6},{17:F6},{18:F7},{19:F7},{20:F7},{21:F7}",
+                "{0:F6},{1},{2},{3:F6},{4},{5},{6:F3},{7},{8:F6},{9},{10},{11},{12},{13},{14:F6},{15:F6},{16:F6},{17:F7},{18:F7},{19:F7},{20:F7}",
                 tSec, frame, seq, unityRt,
-                hasData, EscapeCsv(reason),
-                EscapeCsv(jointSet.ToString()),
-                confidence,
-                skeletonChanged,
+                hasData, EscapeCsv(jointSet.ToString()),
+                confidence, skeletonChanged,
                 bodyStateTime,
                 EscapeCsv(fidelityStr),
                 jointCount,
@@ -164,39 +146,19 @@ public class BodyPoseLayer2 : MonoBehaviour
         }
     }
 
-    private void CacheEnvironmentInfo()
-    {
-        try { _nativeXrApi = OVRPlugin.nativeXrApi.ToString(); } catch { _nativeXrApi = "NA"; }
-
-        try { _supported = OVRPlugin.bodyTrackingSupported ? 1 : 0; } catch { _supported = -1; }
-        try { _enabled = OVRPlugin.bodyTrackingEnabled ? 1 : 0; } catch { _enabled = -1; }
-    }
-
     private void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "body_L2" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"body_layer2_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"body_layer2_{safeTag}.csv");
 
         _writer = new StreamWriter(
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# BodyPoseLayer2");
-        _writer.WriteLine("# layer: 2");
-        _writer.WriteLine("# source: OVRPlugin.GetBodyState4(step=Render, jointSet=UpperBody|FullBody)");
-        _writer.WriteLine("# space: runtime tracking space (NOT Unity world space)");
-        _writer.WriteLine("# time: tSec=OVRPlugin.GetTimeInSeconds() + unityRealtimeSec + Time.frameCount");
-        _writer.WriteLine($"# env.nativeXrApi={_nativeXrApi}");
-        _writer.WriteLine($"# env.bodyTrackingSupported={_supported}");
-        _writer.WriteLine($"# env.bodyTrackingEnabled={_enabled}");
-        _writer.WriteLine("# reason: OK | CALL_FAILED | NO_JOINTS | EXCEPTION");
         _writer.WriteLine(
             "tSec,frame,seq,unityRealtimeSec," +
-            "hasData,reason," +
-            "skeletonType," +
-            "confidence,skeletonChangedCount,bodyStateTimeSec,fidelity," +
+            "hasData,skeletonType,confidence,skeletonChangedCount,bodyStateTimeSec,fidelity," +
             "jointCount,jointIndex,jointName,posValid,oriValid,px,py,pz,qx,qy,qz,qw"
         );
         _writer.Flush();

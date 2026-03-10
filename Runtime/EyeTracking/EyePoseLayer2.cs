@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(10000)]
 public class EyeGazeLayer2 : MonoBehaviour
 {
     [Header("Sampling")]
@@ -14,13 +13,13 @@ public class EyeGazeLayer2 : MonoBehaviour
     public int warmupFrames = 30;
 
     [Header("Runtime query")]
-    public OVRPlugin.Step step = OVRPlugin.Step.Render; // predicted / render step
+    public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Timestamp")]
     public bool preferOvrClock = true;
 
     [Header("Output")]
-    public string sessionTag = "eye_L2";
+    public string sessionTag = "session0";
     public int flushEveryNLines = 400;
 
     string _filePath;
@@ -158,21 +157,13 @@ public class EyeGazeLayer2 : MonoBehaviour
 
     void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "eye_L2" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"eye_layer2_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"eye_layer2_{safeTag}.csv");
 
         _writer = new StreamWriter(new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# EyePoseLayer2");
-        _writer.WriteLine("# layer: 2");
-        _writer.WriteLine("# source: OVRPlugin.GetEyeGazesState(step) + OVRPlugin.GetNodePose(Node.Head, step)");
-        _writer.WriteLine("# note: captures runtime tracking-space eye samples BEFORE SDK gating/filtering (Layers 3)");
-        _writer.WriteLine("# sample: Update() with DefaultExecutionOrder(10000)");
-        _writer.WriteLine("# space: tracking/runtime space (NOT Unity world)");
-        _writer.WriteLine("# time: tSec=OVRPlugin.GetTimeInSeconds() + unityRealtimeSec + Time.frameCount + seq");
         _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,eye,hasData,isValid,confidence," +
                           "gpxT,gpyT,gpzT,gqxT,gqyT,gqzT,gqwT,gdxT,gdyT,gdzT," +
                           "gpxH,gpyH,gpzH,gqxH,gqyH,gqzH,gqwH,gdxH,gdyH,gdzH," +

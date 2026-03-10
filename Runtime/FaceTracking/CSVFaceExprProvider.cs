@@ -4,8 +4,7 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 
-[DefaultExecutionOrder(-6000)]
-public class CSVFaceExprProvider : MonoBehaviour
+public class CSVFaceProvider : MonoBehaviour
 {
     [Header("CSV Source (Face Layer 3)")]
     public TextAsset csvText;
@@ -142,10 +141,7 @@ public class CSVFaceExprProvider : MonoBehaviour
 
     bool LoadCsv()
     {
-        string text = csvText.text;
-
-        if (string.IsNullOrEmpty(text)) return false;
-
+        string text = csvText ? csvText.text : null;        
         // Build expected blendshape counts per mesh for allocation
         _bsCounts = new int[meshes.Length];
         for (int i = 0; i < meshes.Length; i++)

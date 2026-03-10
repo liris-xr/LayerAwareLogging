@@ -8,14 +8,12 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(10000)]
 public class FaceExprLayer2 : MonoBehaviour
 {
     [Header("Sampling")]
     [Min(1)] public int sampleEveryNFrames = 1;
     [Min(0)] public int warmupFrames = 30;
 
-    [Tooltip("Sample at end of frame so this logger is stable w.r.t. execution order.")]
     public bool sampleAtEndOfFrame = true;
 
     [Header("Runtime query")]
@@ -25,7 +23,7 @@ public class FaceExprLayer2 : MonoBehaviour
     public bool preferOvrClock = true;
 
     [Header("Output")]
-    public string sessionTag = "face_L2";
+    public string sessionTag = "session0";
     [Min(1)] public int flushEveryNLines = 400;
 
     // ---------------- internals ----------------
@@ -38,9 +36,8 @@ public class FaceExprLayer2 : MonoBehaviour
     private int _sinceStart;
     private long _seq;
 
-    private OVRPlugin.FaceState _faceState; // will be filled by GetFaceState2
+    private OVRPlugin.FaceState _faceState; 
 
-    // FaceExpression2.Max exists on newer SDKs; FaceExpression.Max exists in OVRFaceExpressions enum.
     private static int ExprCount =>
         (int)OVRPlugin.FaceExpression2.Max;
 
@@ -98,8 +95,6 @@ public class FaceExprLayer2 : MonoBehaviour
         double unityRt = Time.realtimeSinceStartupAsDouble;
         int frame = Time.frameCount;
 
-        // One seq per ROW (not per frame), same as your other per-bone loggers.
-        // If you want one seq per frame, move Increment outside the loop.
         bool ok = false;
         try
         {
@@ -182,22 +177,14 @@ public class FaceExprLayer2 : MonoBehaviour
 
     private void InitWriter()
     {
-        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
-        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "face_L2" : sessionTag);
+        string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
-        _filePath = Path.Combine(dir, $"face_layer2_{safeTag}_{ts}.csv");
+        _filePath = Path.Combine(dir, $"face_layer2_{safeTag}.csv");
 
         _writer = new StreamWriter(
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        _writer.WriteLine("# FaceExprLayer2");
-        _writer.WriteLine("# layer: 2");
-        _writer.WriteLine("# source: OVRPlugin.GetFaceState2(step, -1, ref FaceState)");
-        _writer.WriteLine("# note: This log captures runtime face-tracking outputs BEFORE SDK/engine-level filtering or retargeting.");
-        _writer.WriteLine("# sample: End-of-frame (WaitForEndOfFrame) by default");
-        _writer.WriteLine("# weights: FaceExpression2 enum order (OVRPlugin.FaceExpression2)");
-        _writer.WriteLine("# note: if query fails, rows are emitted with weight=NA (hasData=0)");
         _writer.WriteLine(
             "tSec,frame,seq,unityRealtimeSec," +
             "hasData,isValid,eyeFollowingBlendshapesValid," +

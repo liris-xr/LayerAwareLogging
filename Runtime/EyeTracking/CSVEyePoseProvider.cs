@@ -1,305 +1,312 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// CSV playback provider for eye-gaze CSVs produced by `EyePoseLayer3`.
-/// - Reads CSV rows (one row per eye per sample) and groups by frame index.
-/// - Provides playback control (play/pause/stop/loop/speed) and APIs to query current left/right eye samples.
-/// - Timebase: prefers OVRPlugin time if available (configurable).
+/// Replay eye rotations from CSV produced by EyePoseLayer3 (OVREyeGaze-based).
+/// Only rotations are applied (head-space if headTransform is set). Positions are ignored.
 /// </summary>
-[DefaultExecutionOrder(-5000)]
+[DefaultExecutionOrder(1000)]
 public class CSVEyePoseProvider : MonoBehaviour
 {
-    [Header("CSV Source (EyePoseLayer3)")]
-    public TextAsset csvText;
+    public TextAsset csvAsset;
+
+    [Header("Targets")]
+    public Transform leftEyeTransform;
+    public Transform rightEyeTransform;
+    public Transform headTransform; // when set, rotations are interpreted as head-local
 
     [Header("Playback")]
     public bool playOnStart = true;
     public bool loop = true;
     public float playbackSpeed = 1f;
-    public bool preferOvrTimestamp = true;
     public double startTimeOffset = 0.0;
 
-    [Header("Diagnostics")]
-    public bool verbose = true;
+    [Header("Mapping")]
+    [Range(0f, 1f)] public float leftEyeWeight = 1f;
+    [Range(0f, 1f)] public float rightEyeWeight = 1f;
+    public float smoothingSeconds = 0.05f;
+    public bool autoCalibrateAxis = true;
+    public Vector3 axisCorrectionEuler = Vector3.zero;
 
-    public struct EyeSample
+    struct FrameSample
     {
-        public bool hasData;
-        public bool isValid;
-        public float confidence;
-        public bool passedConf;
-
-        // raw (tracking space)
-        public Vector3 pxT; public Vector3 pyT_ => Vector3.zero; // placeholder to show intent if needed
-        public Vector3 pT;
-        public Quaternion qT;
-
-        // processed (mode)
-        public Vector3 pM;
-        public Quaternion qM;
-
-        // look rotation
-        public Quaternion lookQ;
+        public double t;
+        public int frame;
+        public Quaternion? leftRot;
+        public Quaternion? rightRot;
     }
 
-    class Frame
+    private readonly List<FrameSample> timeline = new List<FrameSample>();
+    private int readIndex;
+    private double playTime;
+    private bool playing;
+    private Quaternion axisCorrectionLeft = Quaternion.identity;
+    private Quaternion axisCorrectionRight = Quaternion.identity;
+    private Quaternion manualAxisCorrection = Quaternion.identity;
+
+    void Start()
     {
-        public double tSec;
-        public double unityRt;
-        public int frameIdx;
-        public long seq;
-        public EyeSample left;
-        public EyeSample right;
-    }
+        manualAxisCorrection = Quaternion.Euler(axisCorrectionEuler);
+        axisCorrectionLeft = manualAxisCorrection;
+        axisCorrectionRight = manualAxisCorrection;
 
-    private readonly List<Frame> _frames = new List<Frame>(2048);
-    private bool _loaded;
-    private bool _playing;
-    private double _t0Realtime;
-    private double _tStart, _tEnd;
-
-    // runtime cache
-    private EyeSample _currentLeft;
-    private EyeSample _currentRight;
-
-    void Awake()
-    {
-        if (!LoadCsv() || _frames.Count == 0)
+        if (!LoadCsv())
         {
-            Debug.LogError("[CSVEyePoseProvider] Failed to load CSV or empty.");
+            Debug.LogError("[CSVEyePoseProvider] Failed to load CSV.");
             enabled = false;
             return;
         }
 
-        _tStart = GetFrameTimestamp(0);
-        _tEnd = GetFrameTimestamp(_frames.Count - 1);
+        if (timeline.Count == 0)
+        {
+            Debug.LogWarning("[CSVEyePoseProvider] No samples.");
+            return;
+        }
 
-        _playing = playOnStart;
-        _t0Realtime = Time.realtimeSinceStartupAsDouble;
-        _loaded = true;
+        if (autoCalibrateAxis) AutoCalibrate();
 
-        if (verbose) Debug.Log($"[CSVEyePoseProvider] Loaded {_frames.Count} frames t=[{_tStart:F3}..{_tEnd:F3}]");
+        if (playOnStart) { playTime = startTimeOffset; playing = true; }
     }
 
     void Update()
     {
-        if (!_loaded || !_playing) return;
+        if (!playing || timeline.Count == 0) return;
 
-        double clipLen = Math.Max(1e-9, _tEnd - _tStart);
-        double elapsed = (Time.realtimeSinceStartupAsDouble - _t0Realtime) * playbackSpeed + startTimeOffset;
+        playTime += Time.deltaTime * playbackSpeed;
+        double firstT = timeline[0].t;
+        double lastT = timeline[timeline.Count - 1].t;
+        double duration = lastT - firstT;
+        if (duration <= 0) return;
 
-        if (loop) elapsed = ((elapsed % clipLen) + clipLen) % clipLen;
-        else elapsed = Math.Min(Math.Max(0.0, elapsed), clipLen);
-
-        double tTarget = _tStart + elapsed;
-        int idx = FindFrameByTime(tTarget);
-        ApplyFrame(idx);
-    }
-
-    public void Play() { _playing = true; _t0Realtime = Time.realtimeSinceStartupAsDouble; }
-    public void Pause() => _playing = false;
-    public void Stop() { _playing = false; ApplyFrame(0); }
-
-    // Public query APIs
-    public EyeSample GetLeftEye() => _currentLeft;
-    public EyeSample GetRightEye() => _currentRight;
-    public bool IsAnyEyeValid() => _currentLeft.isValid || _currentRight.isValid;
-
-    double GetFrameTimestamp(int idx) => preferOvrTimestamp ? _frames[idx].tSec : _frames[idx].unityRt;
-
-    int FindFrameByTime(double t)
-    {
-        int n = _frames.Count;
-        if (t <= GetFrameTimestamp(0)) return 0;
-        if (t >= GetFrameTimestamp(n - 1)) return n - 1;
-
-        int lo = 0, hi = n - 1;
-        while (lo + 1 < hi)
+        double relative;
+        if (loop)
         {
-            int mid = (lo + hi) >> 1;
-            if (GetFrameTimestamp(mid) <= t) lo = mid;
-            else hi = mid;
+            relative = firstT + (playTime - firstT) % duration;
+            if (relative < firstT) relative += duration;
         }
-        return lo;
-    }
+        else
+        {
+            if (playTime > lastT) { relative = lastT; playing = false; }
+            else relative = playTime;
+        }
 
-    void ApplyFrame(int idx)
-    {
-        idx = Mathf.Clamp(idx, 0, _frames.Count - 1);
-        var f = _frames[idx];
+        while (readIndex < timeline.Count - 2 && timeline[readIndex + 1].t <= relative) readIndex++;
+        while (readIndex > 0 && timeline[readIndex].t > relative) readIndex--;
 
-        _currentLeft = f.left;
-        _currentRight = f.right;
+        var a = timeline[readIndex];
+        var b = timeline[Math.Min(readIndex + 1, timeline.Count - 1)];
+        float interp = 0f;
+        double dt = b.t - a.t;
+        if (dt > 1e-6) interp = (float)((relative - a.t) / dt);
+
+        if (leftEyeTransform != null && leftEyeWeight > 0f)
+        {
+            if (TryInterpolate(a.leftRot, b.leftRot, interp, out Quaternion rot))
+                ApplyRotationToEye(leftEyeTransform, rot, leftEyeWeight, true);
+        }
+
+        if (rightEyeTransform != null && rightEyeWeight > 0f)
+        {
+            if (TryInterpolate(a.rightRot, b.rightRot, interp, out Quaternion rot))
+                ApplyRotationToEye(rightEyeTransform, rot, rightEyeWeight, false);
+        }
     }
 
     bool LoadCsv()
     {
-        string text = csvText.text;
-
+        string text = csvAsset ? csvAsset.text : null;
         if (string.IsNullOrEmpty(text)) return false;
 
-        _frames.Clear();
-        var byFrame = new Dictionary<int, Frame>();
-
-        // header indices (based on EyePoseLayer3 writer)
-        int ci_tSec = -1, ci_frame = -1, ci_seq = -1, ci_unityRt = -1;
-        int ci_eye = -1, ci_hasData = -1, ci_isValid = -1, ci_conf = -1, ci_passed = -1;
-        int ci_pxT = -1, ci_pyT = -1, ci_pzT = -1, ci_qxT = -1, ci_qyT = -1, ci_qzT = -1, ci_qwT = -1;
-        int ci_pxM = -1, ci_pyM = -1, ci_pzM = -1, ci_qxM = -1, ci_qyM = -1, ci_qzM = -1, ci_qwM = -1;
-        int ci_lookQx = -1, ci_lookQy = -1, ci_lookQz = -1, ci_lookQw = -1;
+        timeline.Clear();
 
         using var sr = new StringReader(text);
         string line;
-        bool headerSeen = false;
+        // find header (skip comments/empty)
+        while ((line = sr.ReadLine()) != null)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (line.StartsWith("#")) continue;
+            break;
+        }
+        if (line == null) return false;
+
+        var header = line.Split(',').Select(h => h.Trim()).ToArray();
+        int idxT = ColIndex(header, "tSec");
+        int idxFrame = ColIndex(header, "frame");
+        int idxEye = ColIndex(header, "eye");
+        int idxHasData = ColIndex(header, "hasData");
+        int idxIsValid = ColIndex(header, "isValid");
+        // Use head-space quaternion columns (EyePoseLayer3 logs qxH/qyH/qzH/qwH)
+        int idxQxH = ColIndex(header, "qxH");
+        int idxQyH = ColIndex(header, "qyH");
+        int idxQzH = ColIndex(header, "qzH");
+        int idxQwH = ColIndex(header, "qwH");
 
         while ((line = sr.ReadLine()) != null)
         {
-            line = line.Trim();
-            if (line.Length == 0) continue;
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (line.StartsWith("#")) continue;
 
-            if (line.StartsWith("#"))
+            var tok = line.Split(',').Select(t => t.Trim()).ToArray();
+            double t = ParseDouble(tok, idxT);
+            int frame = ParseInt(tok, idxFrame);
+            string eyeTag = idxEye >= 0 && idxEye < tok.Length ? tok[idxEye] : "";
+
+            int hasData = GetIntSafe(tok, idxHasData, 0);
+            int isValid = GetIntSafe(tok, idxIsValid, 0);
+
+            Quaternion? q = null;
+            if (hasData == 1 && isValid == 1)
             {
-                // possible metadata (not required)
-                continue;
+                if (TryParseQuat(tok, idxQxH, idxQyH, idxQzH, idxQwH, out var parsedQ))
+                    q = parsedQ;
             }
 
-            var cols = line.Split(',');
-            if (!headerSeen && cols.Length > 8 && cols[0].Trim() == "tSec")
+            if (timeline.Count > 0 && timeline[timeline.Count - 1].frame == frame)
             {
-                headerSeen = true;
-                for (int i = 0; i < cols.Length; i++)
-                {
-                    switch (cols[i].Trim())
-                    {
-                        case "tSec": ci_tSec = i; break;
-                        case "frame": ci_frame = i; break;
-                        case "seq": ci_seq = i; break;
-                        case "unityRealtimeSec": ci_unityRt = i; break;
-                        case "eye": ci_eye = i; break;
-                        case "hasData": ci_hasData = i; break;
-                        case "isValid": ci_isValid = i; break;
-                        case "confidence": ci_conf = i; break;
-                        case "passedConf": ci_passed = i; break;
-
-                        case "pxT": ci_pxT = i; break;
-                        case "pyT": ci_pyT = i; break;
-                        case "pzT": ci_pzT = i; break;
-                        case "qxT": ci_qxT = i; break;
-                        case "qyT": ci_qyT = i; break;
-                        case "qzT": ci_qzT = i; break;
-                        case "qwT": ci_qwT = i; break;
-
-                        case "pxM": ci_pxM = i; break;
-                        case "pyM": ci_pyM = i; break;
-                        case "pzM": ci_pzM = i; break;
-                        case "qxM": ci_qxM = i; break;
-                        case "qyM": ci_qyM = i; break;
-                        case "qzM": ci_qzM = i; break;
-                        case "qwM": ci_qwM = i; break;
-
-                        case "lookQx": ci_lookQx = i; break;
-                        case "lookQy": ci_lookQy = i; break;
-                        case "lookQz": ci_lookQz = i; break;
-                        case "lookQw": ci_lookQw = i; break;
-                    }
-                }
-                continue;
+                var last = timeline[timeline.Count - 1];
+                if (eyeTag.Equals("L", StringComparison.OrdinalIgnoreCase)) last.leftRot = q ?? last.leftRot;
+                else if (eyeTag.Equals("R", StringComparison.OrdinalIgnoreCase)) last.rightRot = q ?? last.rightRot;
+                timeline[timeline.Count - 1] = last;
             }
-
-            if (!headerSeen) continue;
-
-            int frameIdx = GetInt(cols, ci_frame, -1);
-            if (frameIdx < 0) continue;
-
-            if (!byFrame.TryGetValue(frameIdx, out var f))
-            {
-                f = new Frame
-                {
-                    tSec = GetDouble(cols, ci_tSec, 0.0),
-                    unityRt = GetDouble(cols, ci_unityRt, 0.0),
-                    frameIdx = frameIdx,
-                    seq = GetLong(cols, ci_seq, 0),
-                    left = default,
-                    right = default
-                };
-                byFrame[frameIdx] = f;
-            }
-
-            string eye = GetString(cols, ci_eye)?.ToUpperInvariant();
-            bool hasData = GetInt(cols, ci_hasData, 0) != 0;
-
-            EyeSample s = new EyeSample
-            {
-                hasData = hasData,
-                isValid = GetInt(cols, ci_isValid, 0) != 0,
-                confidence = GetFloat(cols, ci_conf, 0f),
-                passedConf = GetInt(cols, ci_passed, 0) != 0,
-                pT = new Vector3(GetFloat(cols, ci_pxT, 0f), GetFloat(cols, ci_pyT, 0f), GetFloat(cols, ci_pzT, 0f)),
-                qT = new Quaternion(GetFloat(cols, ci_qxT, 0f), GetFloat(cols, ci_qyT, 0f), GetFloat(cols, ci_qzT, 0f), GetFloat(cols, ci_qwT, 1f)),
-                pM = new Vector3(GetFloat(cols, ci_pxM, 0f), GetFloat(cols, ci_pyM, 0f), GetFloat(cols, ci_pzM, 0f)),
-                qM = new Quaternion(GetFloat(cols, ci_qxM, 0f), GetFloat(cols, ci_qyM, 0f), GetFloat(cols, ci_qzM, 0f), GetFloat(cols, ci_qwM, 1f)),
-                lookQ = new Quaternion(GetFloat(cols, ci_lookQx, 0f), GetFloat(cols, ci_lookQy, 0f), GetFloat(cols, ci_lookQz, 0f), GetFloat(cols, ci_lookQw, 1f))
-            };
-
-            if (eye == "L" || eye == "LEFT")
-                f.left = s;
             else
-                f.right = s;
-
-            byFrame[frameIdx] = f;
+            {
+                var fs = new FrameSample { t = t, frame = frame, leftRot = null, rightRot = null };
+                if (eyeTag.Equals("L", StringComparison.OrdinalIgnoreCase)) fs.leftRot = q;
+                else if (eyeTag.Equals("R", StringComparison.OrdinalIgnoreCase)) fs.rightRot = q;
+                timeline.Add(fs);
+            }
         }
 
-        var list = new List<Frame>(byFrame.Values);
-        list.Sort((a, b) => (preferOvrTimestamp ? a.tSec.CompareTo(b.tSec) : a.unityRt.CompareTo(b.unityRt)));
-        _frames.AddRange(list);
-
-        return _frames.Count > 0;
+        timeline.Sort((a, b) => a.t.CompareTo(b.t));
+        return timeline.Count > 0;
     }
 
-    // parsing helpers
-    static int GetInt(string[] c, int idx, int fallback)
+    // helpers
+    static int ColIndex(string[] header, string name)
     {
-        if (idx < 0 || idx >= c.Length) return fallback;
-        if (int.TryParse(c[idx].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v)) return v;
-        if (double.TryParse(c[idx].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) return (int)d;
+        for (int i = 0; i < header.Length; i++)
+            if (string.Equals(header[i], name, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    static double ParseDouble(string[] tok, int idx)
+    {
+        if (idx < 0 || idx >= tok.Length) return 0.0;
+        var s = tok[idx];
+        if (s == "NA" || s.Length == 0) return 0.0;
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0.0;
+    }
+    static int ParseInt(string[] tok, int idx)
+    {
+        if (idx < 0 || idx >= tok.Length) return 0;
+        var s = tok[idx];
+        if (s == "NA" || s.Length == 0) return 0;
+        if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v)) return v;
+        if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var dv)) return (int)dv;
+        return 0;
+    }
+    static int GetIntSafe(string[] tok, int idx, int fallback)
+    {
+        if (idx < 0 || idx >= tok.Length) return fallback;
+        if (int.TryParse(tok[idx], out var v)) return v;
         return fallback;
     }
-
-    static long GetLong(string[] c, int idx, long fallback)
+    static bool TryParseQuat(string[] tok, int ix, int iy, int iz, int iw, out Quaternion q)
     {
-        if (idx < 0 || idx >= c.Length) return fallback;
-        if (long.TryParse(c[idx].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v)) return v;
-        if (double.TryParse(c[idx].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) return (long)d;
-        return fallback;
+        q = Quaternion.identity;
+        if (ix < 0 || iw >= tok.Length) return false;
+        if (tok[ix] == "NA" || tok[iy] == "NA" || tok[iz] == "NA" || tok[iw] == "NA") return false;
+        if (float.TryParse(tok[ix], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
+            float.TryParse(tok[iy], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) &&
+            float.TryParse(tok[iz], NumberStyles.Float, CultureInfo.InvariantCulture, out var z) &&
+            float.TryParse(tok[iw], NumberStyles.Float, CultureInfo.InvariantCulture, out var w))
+        {
+            q = new Quaternion(x, y, z, w);
+            return true;
+        }
+        return false;
+    }
+    static bool TryInterpolate(Quaternion? a, Quaternion? b, float t, out Quaternion result)
+    {
+        result = Quaternion.identity;
+        if (a.HasValue && b.HasValue) { result = Quaternion.Slerp(a.Value, b.Value, t); return true; }
+        if (a.HasValue) { result = a.Value; return true; }
+        if (b.HasValue) { result = b.Value; return true; }
+        return false;
     }
 
-    static float GetFloat(string[] c, int idx, float fallback)
+    // Apply rotation only. Positions are intentionally ignored to match EyePoseLayer3 behavior.
+    void ApplyRotationToEye(Transform eye, Quaternion recordedRot, float weight, bool isLeft)
     {
-        if (idx < 0 || idx >= c.Length) return fallback;
-        var s = c[idx].Trim();
-        if (s == "NA" || s.Length == 0) return fallback;
-        if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return v;
-        return fallback;
+        if (weight <= 0f) return;
+
+        Quaternion axis = isLeft ? axisCorrectionLeft : axisCorrectionRight;
+        Quaternion corrected = recordedRot * axis;
+
+        Quaternion desiredLocal;
+        if (headTransform != null)
+        {
+            // recorded rotation is head-local: world = head * recorded
+            Quaternion worldRot = headTransform.rotation * corrected;
+            desiredLocal = eye.parent != null ? Quaternion.Inverse(eye.parent.rotation) * worldRot : worldRot;
+        }
+        else
+        {
+            desiredLocal = eye.parent != null ? Quaternion.Inverse(eye.parent.rotation) * corrected : corrected;
+        }
+
+        if (smoothingSeconds <= 0f)
+            eye.localRotation = Quaternion.Slerp(eye.localRotation, desiredLocal, weight);
+        else
+        {
+            float dt = Time.deltaTime;
+            float smoothT = 1f - Mathf.Exp(-dt / Mathf.Max(1e-6f, smoothingSeconds));
+            eye.localRotation = Quaternion.Slerp(eye.localRotation, desiredLocal, smoothT * weight);
+        }
     }
 
-    static double GetDouble(string[] c, int idx, double fallback)
+    void AutoCalibrate()
     {
-        if (idx < 0 || idx >= c.Length) return fallback;
-        var s = c[idx].Trim();
-        if (s == "NA" || s.Length == 0) return fallback;
-        if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return v;
-        return fallback;
+        Quaternion? qL = null, qR = null;
+        foreach (var s in timeline)
+        {
+            if (!qL.HasValue && s.leftRot.HasValue) qL = s.leftRot.Value;
+            if (!qR.HasValue && s.rightRot.HasValue) qR = s.rightRot.Value;
+            if (qL.HasValue && qR.HasValue) break;
+        }
+
+        if (qL.HasValue && leftEyeTransform != null)
+            axisCorrectionLeft = ComputeAxis(qL.Value, leftEyeTransform) * manualAxisCorrection;
+        else axisCorrectionLeft = manualAxisCorrection;
+
+        if (qR.HasValue && rightEyeTransform != null)
+            axisCorrectionRight = ComputeAxis(qR.Value, rightEyeTransform) * manualAxisCorrection;
+        else axisCorrectionRight = axisCorrectionLeft;
     }
 
-    static string GetString(string[] c, int idx)
+    Quaternion ComputeAxis(Quaternion q0, Transform eye)
     {
-        if (idx < 0 || idx >= c.Length) return null;
-        var s = c[idx].Trim();
-        if (s.Length == 0 || s == "NA") return null;
-        return s.Replace(";", ",");
+        Quaternion parentRot = eye.parent ? eye.parent.rotation : Quaternion.identity;
+        Quaternion baselineLocal = eye.localRotation;
+        if (headTransform != null)
+        {
+            Quaternion headRot = headTransform.rotation;
+            return Quaternion.Inverse(q0) * (Quaternion.Inverse(headRot) * (parentRot * baselineLocal));
+        }
+        else
+        {
+            return Quaternion.Inverse(q0) * (parentRot * baselineLocal);
+        }
     }
+
+    // Controls
+    public void Play() { if (timeline.Count == 0) return; playing = true; double firstT = timeline[0].t; double lastT = timeline[timeline.Count - 1].t; if (playTime < firstT || playTime > lastT) playTime = firstT; readIndex = 0; }
+    public void Pause() => playing = false;
+    public void Stop() { playing = false; playTime = timeline.Count > 0 ? timeline[0].t : 0.0; readIndex = 0; }
 }
