@@ -1,6 +1,6 @@
 # Layer Aware Logging
 
-![5 Layer stages](Documentation~/figure1_wide.png)
+![5 Layer stages](Documentation~/figure1_wide.png)<br />
 
 ## Introduction
 
@@ -8,7 +8,7 @@ This Unity Plugin `LayerAwareLogging` operationalizes the proposed XR data pipel
 
 ## Data Flow (Quest-Focused Example)
 
-For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure (excluding layer 4).
+For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure (excluding layer 4).<br/>
 
 ![Data flow diagram excluding layer 4](Documentation~/diagram.png)
 
@@ -29,12 +29,12 @@ For the Quest Pro, behavioral tracking data propagates through the pipeline show
 
 ### Configuration
 
-In your project, accept the available fixes from the `Project Setup Tool`.
-![project validation](Documentation~/project_validation1.png)
+In your project, accept the available fixes from the `Project Setup Tool`.<br />
+![project validation](Documentation~/project_validation1.png)<br />
 ![project validation](Documentation~/project_validation2.png)
-
-In `Project Settings > XR Plug-in Management > OpenXR`, enable the following profiles:
-![configuration of the project](Documentation~/screenshot_config.png)
+<br />
+In `Project Settings > XR Plug-in Management > OpenXR`, enable the following profiles:<br />
+![configuration of the project](Documentation~/screenshot_config.png)<br />
 
 ## Usage
 
@@ -54,9 +54,9 @@ We provide two sample scenes: one for logging and one for replay. To import the 
 
 ### Offline Replay
 
-The offline replay allows you to replay the data logged in the tracking scene on an avatar, including body pose, eye gaze and face expressions. You may import your own avatar.
+The offline replay allows you to replay the data logged in the tracking scene on an avatar, including body pose, eye gaze and face expressions. You may import your own avatar.<br />
 
-![offline replay](Documentation~/offline_replay.png)
+![offline replay](Documentation~/offline_replay.png)<br />
 
 An example of replay is provided in the `ReplayScene` in the samples of the package:
 
