@@ -103,7 +103,7 @@ public class FaceExprLayer3 : MonoBehaviour
 
                 Enqueue(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F6}",
+                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F6},{9}",
                     tSec, frame, seq, unityRt,
                     m,
                     EscapeCsv(smr.name),

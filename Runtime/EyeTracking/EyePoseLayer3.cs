@@ -40,7 +40,7 @@ public class EyePoseLayer3 : MonoBehaviour
     int _frames;
     long _seq;
 
-    // Auto-detected OVREyeGaze components (one per eye) — Layer3 will use these when present.
+    // Auto-detected OVREyeGaze components (one per eye) â€” Layer3 will use these when present.
     readonly Dictionary<int, OVREyeGaze> _ovrEyeGazes = new Dictionary<int, OVREyeGaze>();
 
     // warn once if there are no OVREyeGaze components in scene
@@ -101,17 +101,17 @@ public class EyePoseLayer3 : MonoBehaviour
         {
             if (!_noOVREyeGazeWarningLogged)
             {
-                Debug.LogWarning("[EyeLayer3] No OVREyeGaze components found in scene — Layer3 will not log without OVREyeGaze.");
+                Debug.LogWarning("[EyeLayer3] No OVREyeGaze components found in scene â€” Layer3 will not log without OVREyeGaze.");
                 _noOVREyeGazeWarningLogged = true;
             }
             return;
         }
 
-        // left — only log if a component exists
+        // left â€” only log if a component exists
         if (_ovrEyeGazes.TryGetValue((int)OVREyeGaze.EyeId.Left, out var leftComp))
             WriteEyeFromOVREyeGaze(tSec, frame, seq, unityRt, "L", leftComp);
 
-        // right — only log if a component exists
+        // right â€” only log if a component exists
         if (_ovrEyeGazes.TryGetValue((int)OVREyeGaze.EyeId.Right, out var rightComp))
             WriteEyeFromOVREyeGaze(tSec, frame, seq, unityRt, "R", rightComp);
     }

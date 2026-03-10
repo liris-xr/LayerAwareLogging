@@ -3224,9 +3224,9 @@ GameObject:
   - component: {fileID: 6858357305458671874}
   - component: {fileID: 1650050303313649337}
   - component: {fileID: 6858357305458671876}
-  - component: {fileID: 6858357305458671875}
-  - component: {fileID: 6858357305458671877}
+  - component: {fileID: 6858357305458671879}
   - component: {fileID: 6858357305458671878}
+  - component: {fileID: 6858357305458671877}
   m_Layer: 11
   m_Name: RealisticCharacter
   m_TagString: Untagged
@@ -3857,31 +3857,6 @@ Transform:
   - {fileID: 7579669423650833187}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &6858357305458671875
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 12d16ca6764934644a46b46fa7ad70aa, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: 3d95f6b8e555296428a7f6035f8ba5a6, type: 3}
-  animator: {fileID: 6858357305458671876}
-  applyHips: 1
-  useHipsLocal: 1
-  drivePosition: 1
-  driveRotation: 1
-  excludeEyes: 1
-  playOnStart: 1
-  loop: 1
-  playbackSpeed: 1
-  preferOvrTimestamp: 1
-  startTimeOffset: 0
-  verbose: 1
 --- !u!95 &6858357305458671876
 Animator:
   serializedVersion: 5
@@ -3910,12 +3885,15 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6081573692689718200}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5472d30552f670c408463f537dacd5c5, type: 3}
+  m_Script: {fileID: 11500000, guid: 0cb9b1710d6928a43b46974cd5eca578, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: 78de10fb3ec9f2a4c82a33c99f32ba7a, type: 3}
+  csvText: {fileID: 4900000, guid: e6f6535fcde5a7744b694a88aadaa9e8, type: 3}
+  meshes:
+  - {fileID: 7034247437374214220}
+  - {fileID: 2193189928539561999}
   playOnStart: 1
   loop: 1
   playbackSpeed: 1
@@ -3931,13 +3909,41 @@ MonoBehaviour:
   m_GameObject: {fileID: 6081573692689718200}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee963cc555aed2f4e9603a228385614c, type: 3}
+  m_Script: {fileID: 11500000, guid: c79c394110b42cc49971d40737b922cd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  csvText: {fileID: 4900000, guid: 1d9da1838b8b32a42b47ed39fab83969, type: 3}
-  meshes:
-  - {fileID: 7034247437374214220}
-  - {fileID: 2193189928539561999}
+  csvAsset: {fileID: 4900000, guid: b90b02b478c67e34b860dc5b2bc97e29, type: 3}
+  leftEyeTransform: {fileID: 948443383051914975}
+  rightEyeTransform: {fileID: 5858085474500323909}
+  headTransform: {fileID: 3426916282752549520}
+  playOnStart: 1
+  loop: 1
+  playbackSpeed: 1
+  startTimeOffset: 0
+  leftEyeWeight: 1
+  rightEyeWeight: 1
+  smoothingSeconds: 0.05
+  autoCalibrateAxis: 1
+  axisCorrectionEuler: {x: 0, y: 0, z: 0}
+--- !u!114 &6858357305458671879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6081573692689718200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e423d4720659044d85dc78f34237077, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  csvText: {fileID: 4900000, guid: 136361481d703fc4b88e46b51668290c, type: 3}
+  animator: {fileID: 6858357305458671876}
+  applyHips: 1
+  useHipsLocal: 1
+  drivePosition: 1
+  driveRotation: 1
+  excludeEyes: 1
   playOnStart: 1
   loop: 1
   playbackSpeed: 1
