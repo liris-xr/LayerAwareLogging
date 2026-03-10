@@ -1,5 +1,6 @@
-> **Draft Status**  
-> This repository provides a first version implementation of the proposed XR data pipeline. More supporting examples will be added for camera ready submission.
+# Layer Aware Logging
+
+![5 Layer stages](Documentation~/figure1_wide.png)
 
 ## Introduction
 
@@ -7,24 +8,63 @@ This Unity Plugin `LayerAwareLogging` operationalizes the proposed XR data pipel
 
 ## Data Flow (Quest-Focused Example)
 
-For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure. 
-(to add figure here)
+For the Quest Pro, behavioral tracking data propagates through the pipeline shown in the following figure (excluding layer 4).
 
-## Setup (Unity Project)
+![Data flow diagram excluding layer 4](Documentation~/diagram.png)
 
-1. Create a new Unity Project (Select the Universal 3D template)
-2. Inside your project, go to Window -> Package Manager -> Add Package from git URL -> Paste this repo's GitHub link
-3. After installation, import the plugin samples from the Samples tab
-4. Go to Assets -> Samples -> Layer Aware Logging -> 1.0.0 -> Tracking Sample Scene -> Scenes
-5. Open TrackingSceneLayer2 (before post-processing and retargeting) or TrackingSceneLayer3 (after post-processing and retargeting)
-6. Connect the Meta Quest Pro 
-7. Go to Build Settings -> Build and Run 
-8. Once the app starts, data gets logged automatically to CSV files located in the application data folder.
+## Install
 
-In your project settings, make sure to enable the Eye Gaze Profile and accept the automatic fixes proposed by the Meta SDK.
+### (Option A) From Git
 
-## Offline Replay (for Layer 3 - after retargeting)
-1. Go to Assets -> Samples -> Layer Aware Logging -> 1.0.0 -> Tracking Sample Scene -> Scenes
-2. Open ReplayScene
-3. On the RealisticCharacter, set the CSV Text properties in the different pose providers to your CSV files.
+1. Create a new Unity Project (e.g. universal 3D template).
+2. Inside your project, go to `Window -> Package Manager -> Add Package from git URL`.
+3. Paste this repository's URL and click `Add`.
+
+### (Option B) From Disk
+
+1. Download the repository as a ZIP file and extract it on your disk.
+2. Create a new Unity Project (e.g. universal 3D template).
+3. Inside your project, go to `Window -> Package Manager -> Add Package from disk`
+4. Select the `package.json` located in the package directory and click `Open`.
+
+### Configuration
+
+In your project, accept the available fixes from the `Project Setup Tool`.
+![project validation](Documentation~/project_validation1.png)
+![project validation](Documentation~/project_validation2.png)
+
+In `Project Settings > XR Plug-in Management > OpenXR`, enable the following profiles:
+![configuration of the project](Documentation~/screenshot_config.png)
+
+## Usage
+
+We provide two sample scenes: one for logging and one for replay. To import the samples:
+1. Go to `Window -> Package Manager`.
+2. Select `Layer Aware Logging`.
+3. Go to `Samples`
+4. Import the `Tracking Sample Scene`.
+5. The scenes will get imported in `Assets/Samples/Layer Aware Logging/1.0.0/Tracking Sample Scene/Scenes`.
+
+### Data Logging
+
+1. Open the `TrackingScene`.
+2. Connect the Meta Quest Pro.
+3. Go to Build Settings -> Build and Run 
+4. Once the app starts, data gets logged automatically from Layer 2 and Layer 3 to CSV files located in the application data folder. Ensure to close the application for the data logging to finish properly.
+
+### Offline Replay
+
+The offline replay allows you to replay the data logged in the tracking scene on an avatar, including body pose, eye gaze and face expressions. You may import your own avatar.
+
+![offline replay](Documentation~/offline_replay.png)
+
+An example of replay is provided in the `ReplayScene` in the samples of the package:
+
+1. Go to `Assets -> Samples -> Layer Aware Logging -> 1.0.0 -> Tracking Sample Scene -> Scenes`
+2. Open `ReplayScene`
+3. On the `RealisticCharacter`, set the `CSV Text` properties in the different pose providers (i.e. CSVBodyPoseProvider, CSVEyePoseProvider, CSVFaceExprProvider) to your CSV files.
 4. When starting the application, the logged data will be played back on the avatar.
+
+## Citation
+
+ANONYMIZED
