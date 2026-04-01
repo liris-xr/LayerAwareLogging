@@ -12,10 +12,11 @@ public class HmdPoseLayer2 : MonoBehaviour
     [Tooltip("Log every N render frames (onBeforeRender callbacks).")]
     public int sampleEveryNFrames = 1;
 
-    [Tooltip("Number of initial render callbacks to skip before logging (warmup).")]
+    [Tooltip("Number of initial samples to skip before logging (warmup).")]
     public int warmupSamples = 30;
 
     [Header("Runtime query")]
+    [Tooltip("Use Step.Render (render-predicted pose). Recommended for device-facing pose streams.")]
     public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Output")]
@@ -32,12 +33,16 @@ public class HmdPoseLayer2 : MonoBehaviour
     private int _sinceStart = 0;
     private long _seq = 0;
 
+    private StringBuilder _sb;
+
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
         if (warmupSamples < 0) warmupSamples = 0;
 
         InitWriter();
+        _sb = new StringBuilder(1 << 14);
+
         _running = true;
 
         _writerThread = new Thread(WriterLoop)
@@ -124,18 +129,29 @@ public class HmdPoseLayer2 : MonoBehaviour
         try { oriValid = OVRPlugin.GetNodeOrientationValid(OVRPlugin.Node.Head) ? 1 : 0; } catch { }
         try { present = OVRPlugin.GetNodePresent(OVRPlugin.Node.Head) ? 1 : 0; } catch { }
 
-        string line = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F6},{1},{2},{3:F6},{4:F6},{5:F6},{6:F6},{7:F7},{8:F7},{9:F7},{10:F7},{11:F6},{12:F6},{13:F6},{14:F6},{15:F6},{16:F6},{17},{18},{19}",
-            tSec, frame, seq, unityRt,
-            p.x, p.y, p.z,
-            q.x, q.y, q.z, q.w,
-            linVel.x, linVel.y, linVel.z,
-            angVel.x, angVel.y, angVel.z,
-            posValid, oriValid, present
-        );
+        _sb.Clear();
+        _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(frame).Append(',');
+        _sb.Append(seq).Append(',');
+        _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(p.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(p.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(p.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.w.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(linVel.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(linVel.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(linVel.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(angVel.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(angVel.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(angVel.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(posValid).Append(',');
+        _sb.Append(oriValid).Append(',');
+        _sb.Append(present);
 
-        _queue.Enqueue(line);
+        _queue.Enqueue(_sb.ToString());
     }
 
     private void WriterLoop()
@@ -180,6 +196,7 @@ public class HmdPoseLayer2 : MonoBehaviour
 
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+        _sb = null;
 
         Debug.Log("[HMD/L2] CSV logger closed: " + _filePath);
     }

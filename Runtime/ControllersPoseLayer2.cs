@@ -12,10 +12,11 @@ public class ControllersPoseLayer2 : MonoBehaviour
     [Tooltip("Log every N onBeforeRender callbacks.")]
     public int sampleEveryNFrames = 1;
 
-    [Tooltip("Number of initial render callbacks to skip before logging (warmup).")]
+    [Tooltip("Number of initial samples to skip before logging (warmup).")]
     public int warmupSamples = 30;
 
     [Header("Runtime query")]
+    [Tooltip("Use Step.Render for render-predicted poses (recommended for device-facing pose streams).")]
     public OVRPlugin.Step step = OVRPlugin.Step.Render;
 
     [Header("Output")]
@@ -32,12 +33,16 @@ public class ControllersPoseLayer2 : MonoBehaviour
     private int _sinceStart = 0;
     private long _seq = 0;
 
+    private StringBuilder _sb;
+
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
         if (warmupSamples < 0) warmupSamples = 0;
 
         InitWriter();
+
+        _sb = new StringBuilder(1 << 14);
 
         _running = true;
         _writerThread = new Thread(WriterLoop)
@@ -66,8 +71,8 @@ public class ControllersPoseLayer2 : MonoBehaviour
             new UTF8Encoding(false),
             1 << 16);
 
-        // Single header row only (no comment lines)
-        _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,side,px,py,pz,qx,qy,qz,qw,linVx,linVy,linVz,angVx,angVy,angVz,posValid,oriValid,present");
+        // Removed constant-zero columns (linV*, angV*, posValid/oriValid/present)
+        _writer.WriteLine("tSec,frame,seq,unityRealtimeSec,side,px,py,pz,qx,qy,qz,qw");
         _writer.Flush();
     }
 
@@ -95,10 +100,6 @@ public class ControllersPoseLayer2 : MonoBehaviour
 
         Vector3 p = Vector3.zero;
         Quaternion q = Quaternion.identity;
-        Vector3 linVel = Vector3.zero;
-        Vector3 angVel = Vector3.zero;
-
-        int posValid = 0, oriValid = 0, present = 0;
 
         try
         {
@@ -108,36 +109,22 @@ public class ControllersPoseLayer2 : MonoBehaviour
         }
         catch { }
 
-        try
-        {
-            var lv = OVRPlugin.GetNodeVelocity(node, step);
-            linVel = new Vector3(lv.x, lv.y, lv.z);
-        }
-        catch { }
+        // Build CSV row using reusable StringBuilder (no linV*/angV*/valid flags)
+        _sb.Clear();
+        _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(frame).Append(',');
+        _sb.Append(seq).Append(',');
+        _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(side).Append(',');
+        _sb.Append(p.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(p.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(p.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(q.w.ToString("F7", CultureInfo.InvariantCulture));
 
-        try
-        {
-            var av = OVRPlugin.GetNodeAngularVelocity(node, step);
-            angVel = new Vector3(av.x, av.y, av.z);
-        }
-        catch { }
-
-        try { posValid = OVRPlugin.GetNodePositionValid(node) ? 1 : 0; } catch { }
-        try { oriValid = OVRPlugin.GetNodeOrientationValid(node) ? 1 : 0; } catch { }
-        try { present = OVRPlugin.GetNodePresent(node) ? 1 : 0; } catch { }
-
-        string line = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F6},{1},{2},{3:F6},{4},{5:F6},{6:F6},{7:F6},{8:F7},{9:F7},{10:F7},{11:F7},{12:F6},{13:F6},{14:F6},{15:F6},{16:F6},{17:F6},{18},{19},{20}",
-            tSec, frame, seq, unityRt, side,
-            p.x, p.y, p.z,
-            q.x, q.y, q.z, q.w,
-            linVel.x, linVel.y, linVel.z,
-            angVel.x, angVel.y, angVel.z,
-            posValid, oriValid, present
-        );
-
-        _queue.Enqueue(line);
+        _queue.Enqueue(_sb.ToString());
     }
 
     private void WriterLoop()
@@ -181,6 +168,7 @@ public class ControllersPoseLayer2 : MonoBehaviour
 
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+        _sb = null;
 
         Debug.Log("[Controllers/L2] CSV logger closed: " + _filePath);
     }

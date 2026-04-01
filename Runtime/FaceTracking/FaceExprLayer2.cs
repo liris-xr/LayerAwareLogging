@@ -36,10 +36,15 @@ public class FaceExprLayer2 : MonoBehaviour
     private int _sinceStart;
     private long _seq;
 
-    private OVRPlugin.FaceState _faceState; 
+    private OVRPlugin.FaceState _faceState;
 
     private static int ExprCount =>
         (int)OVRPlugin.FaceExpression2.Max;
+
+    private StringBuilder _sb;
+
+    // pre-cached expression names to avoid per-frame allocations
+    private string[] _exprNames;
 
     void OnEnable()
     {
@@ -48,6 +53,13 @@ public class FaceExprLayer2 : MonoBehaviour
         if (flushEveryNLines < 1) flushEveryNLines = 1;
 
         InitWriter();
+
+        _sb = new StringBuilder(1 << 14);
+
+        // cache expression names once
+        _exprNames = new string[ExprCount];
+        for (int i = 0; i < ExprCount; i++)
+            _exprNames[i] = ((OVRPlugin.FaceExpression2)i).ToString();
 
         _running = true;
         _writerThread = new Thread(WriterLoop)
@@ -104,7 +116,6 @@ public class FaceExprLayer2 : MonoBehaviour
 
         int hasData = ok ? 1 : 0;
 
-        // Status / validity (only meaningful if ok==true)
         int isValid = 0;
         int isEyeFollowingBlendshapesValid = 0;
 
@@ -113,16 +124,11 @@ public class FaceExprLayer2 : MonoBehaviour
 
         if (ok)
         {
-            // FaceExpressionStatus has helpers in SDK: IsValid, IsEyeFollowingBlendshapesValid, etc.
-            // If your SDK doesn't expose one of these properties, delete that field from log + here.
             try { isValid = _faceState.Status.IsValid ? 1 : 0; } catch { isValid = 0; }
             try { isEyeFollowingBlendshapesValid = _faceState.Status.IsEyeFollowingBlendshapesValid ? 1 : 0; } catch { }
 
-            // Region confidences (Upper/Lower) if available
             try
             {
-                // indices align with OVRPlugin.FaceRegionConfidence (Lower=0, Upper=1 usually)
-                // To be safe, read by enum:
                 confLower = (_faceState.ExpressionWeightConfidences != null &&
                              _faceState.ExpressionWeightConfidences.Length > (int)OVRPlugin.FaceRegionConfidence.Lower)
                     ? _faceState.ExpressionWeightConfidences[(int)OVRPlugin.FaceRegionConfidence.Lower]
@@ -140,43 +146,49 @@ public class FaceExprLayer2 : MonoBehaviour
         {
             long seq = Interlocked.Increment(ref _seq);
 
-            string exprName = ((OVRPlugin.FaceExpression2)i).ToString();
+            string exprName = _exprNames != null && i < _exprNames.Length ? _exprNames[i] : ((OVRPlugin.FaceExpression2)i).ToString();
 
             if (!ok || _faceState.ExpressionWeights == null || i >= _faceState.ExpressionWeights.Length)
             {
-                Enqueue(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7:F3},{8:F3},{9},{10},NA",
-                    tSec, frame, seq, unityRt,
-                    hasData,
-                    isValid,
-                    isEyeFollowingBlendshapesValid,
-                    confUpper, confLower,
-                    i,
-                    EscapeCsv(exprName)
-                ));
+                _sb.Clear();
+                _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(frame).Append(',');
+                _sb.Append(seq).Append(',');
+                _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(hasData).Append(',');
+                _sb.Append(isValid).Append(',');
+                _sb.Append(isEyeFollowingBlendshapesValid).Append(',');
+                _sb.Append(confUpper.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(confLower.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(i).Append(',');
+                _sb.Append(EscapeCsv(exprName)).Append(',');
+                _sb.Append("NA");
+                Enqueue(_sb.ToString());
                 continue;
             }
 
             float w = _faceState.ExpressionWeights[i];
 
-            Enqueue(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7:F3},{8:F3},{9},{10},{11:F6}",
-                tSec, frame, seq, unityRt,
-                hasData,
-                isValid,
-                isEyeFollowingBlendshapesValid,
-                confUpper, confLower,
-                i,
-                EscapeCsv(exprName),
-                w
-            ));
+            _sb.Clear();
+            _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(frame).Append(',');
+            _sb.Append(seq).Append(',');
+            _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(hasData).Append(',');
+            _sb.Append(isValid).Append(',');
+            _sb.Append(isEyeFollowingBlendshapesValid).Append(',');
+            _sb.Append(confUpper.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(confLower.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(i).Append(',');
+            _sb.Append(EscapeCsv(exprName)).Append(',');
+            _sb.Append(w.ToString("F6", CultureInfo.InvariantCulture));
+            Enqueue(_sb.ToString());
         }
     }
 
     private void InitWriter()
     {
+        string ts = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
         string safeTag = SanitizeFileName(string.IsNullOrEmpty(sessionTag) ? "session0" : sessionTag);
         string dir = Application.persistentDataPath;
         _filePath = Path.Combine(dir, $"face_layer2_{safeTag}.csv");
@@ -233,6 +245,8 @@ public class FaceExprLayer2 : MonoBehaviour
         try { _writerThread?.Join(500); } catch { }
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+
+        _sb = null;
 
         Debug.Log("[Face/L2] CSV closed: " + _filePath);
     }

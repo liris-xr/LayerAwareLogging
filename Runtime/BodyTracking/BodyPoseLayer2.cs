@@ -20,7 +20,7 @@ public class BodyPoseLayer2 : MonoBehaviour
     public bool preferOvrClock = true; // if true, use OVRPlugin.GetTimeInSeconds() for timestamps (which is the same clock used by body state time), otherwise use Unity's Time.realtimeSinceStartupAsDouble
 
     [Header("Output")]
-    public string sessionTag = "session0"; 
+    public string sessionTag = "session0";
     [Min(1)] public int flushEveryNLines = 400; // flush the StreamWriter every N lines to balance performance with data safety
 
     private string _filePath;
@@ -34,6 +34,11 @@ public class BodyPoseLayer2 : MonoBehaviour
 
     private OVRPlugin.BodyState _bodyState;
 
+    private StringBuilder _sb;
+
+    // cached joint name strings to avoid per-frame Enum.ToString / IsDefined calls
+    private string[] _jointNames;
+
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
@@ -41,6 +46,10 @@ public class BodyPoseLayer2 : MonoBehaviour
         if (flushEveryNLines < 1) flushEveryNLines = 1;
 
         InitWriter();
+        _sb = new StringBuilder(1 << 14);
+
+        // lazy init joint name cache with a reasonable initial size
+        _jointNames = new string[64];
 
         _running = true;
         _writerThread = new Thread(WriterLoop)
@@ -53,7 +62,12 @@ public class BodyPoseLayer2 : MonoBehaviour
         Debug.Log($"[Body/L2] Logging to: {_filePath}");
     }
 
-    void OnDisable() => Shutdown();
+    void OnDisable()
+    {
+        // existing shutdown...
+        _sb = null;
+        _jointNames = null;
+    }
     void OnApplicationQuit() => Shutdown();
 
     void Update()
@@ -66,6 +80,26 @@ public class BodyPoseLayer2 : MonoBehaviour
         if (sampleEveryNFrames > 1 && (Time.frameCount % sampleEveryNFrames != 0)) return;
 
         SampleOnce();
+    }
+
+    private void EnsureJointNamesCapacity(int required)
+    {
+        if (_jointNames == null) _jointNames = new string[Math.Max(64, required)];
+        if (required <= _jointNames.Length) return;
+        int newSize = Math.Max(_jointNames.Length * 2, required);
+        Array.Resize(ref _jointNames, newSize);
+    }
+
+    private void PopulateJointNameIfNeeded(int i)
+    {
+        if (_jointNames == null) _jointNames = new string[Math.Max(64, i + 1)];
+        if (i < _jointNames.Length && _jointNames[i] != null) return;
+
+        // ensure capacity
+        if (i >= _jointNames.Length) EnsureJointNamesCapacity(i + 1);
+
+        // compute once using existing TryJointName (it uses Enum.IsDefined) — safe to call at startup/resize time
+        _jointNames[i] = TryJointName(i, jointSet);
     }
 
     private void SampleOnce()
@@ -90,22 +124,24 @@ public class BodyPoseLayer2 : MonoBehaviour
         // if no data, emit a single placeholder row so gaps are explicit.
         if (!ok || _bodyState.JointLocations == null || _bodyState.JointLocations.Length == 0)
         {
-            var cols = new string[]
-            {
-                tSec.ToString("F6", CultureInfo.InvariantCulture),
-                frame.ToString(),
-                seq.ToString(),
-                unityRt.ToString("F6", CultureInfo.InvariantCulture),
-                hasData.ToString(),
-                EscapeCsv(jointSet.ToString()),                 // skeletonType
-                (-1.0f).ToString("F3", CultureInfo.InvariantCulture), // confidence
-                (-1).ToString(),                                 // skeletonChangedCount
-                (-1.0).ToString("F6", CultureInfo.InvariantCulture),  // bodyStateTimeSec
-                "NA",                                            // fidelity
-                "0",                                             // jointCount
-                "NA","NA","NA","NA","NA","NA","NA","NA","NA","NA","NA" // joint placeholders
-            };
-            Enqueue(string.Join(",", cols));
+            // Build placeholder line with reusable StringBuilder (replaces string[] + Join)
+            _sb.Clear();
+            _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(frame).Append(',');
+            _sb.Append(seq).Append(',');
+            _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(hasData).Append(',');
+            _sb.Append(EscapeCsv(jointSet.ToString())).Append(',');
+            _sb.Append((-1.0f).ToString("F3", CultureInfo.InvariantCulture)).Append(','); // confidence
+            _sb.Append((-1)).Append(','); // skeletonChangedCount
+            _sb.Append((-1.0).ToString("F6", CultureInfo.InvariantCulture)).Append(','); // bodyStateTimeSec
+            _sb.Append("NA").Append(','); // fidelity
+            _sb.Append("0"); // jointCount
+            // append joint placeholders (11 placeholders: jointIndex, jointName, posValid, oriValid, px,py,pz,qx,qy,qz,qw)
+            // The original had 11 "NA" after jointCount -- replicate structure: ",NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA"
+            for (int i = 0; i < 11; i++) _sb.Append(",NA");
+
+            Enqueue(_sb.ToString());
             return;
         }
 
@@ -119,6 +155,13 @@ public class BodyPoseLayer2 : MonoBehaviour
         var joints = _bodyState.JointLocations;
         int jointCount = joints.Length;
 
+        // ensure joint name cache can hold jointCount
+        EnsureJointNamesCapacity(jointCount);
+        for (int i = 0; i < jointCount; i++)
+        {
+            PopulateJointNameIfNeeded(i);
+        }
+
         for (int i = 0; i < jointCount; i++)
         {
             var jl = joints[i];
@@ -126,23 +169,34 @@ public class BodyPoseLayer2 : MonoBehaviour
 
             int posValid = jl.PositionValid ? 1 : 0;
             int oriValid = jl.OrientationValid ? 1 : 0;
-            string jointName = TryJointName(i, jointSet);
+            // use cached joint name to avoid per-frame Enum.ToString/IsDefined
+            string jointName = (i < _jointNames.Length && _jointNames[i] != null) ? _jointNames[i] : ("J" + i);
 
-            Enqueue(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6:F3},{7},{8:F6},{9},{10},{11},{12},{13},{14:F6},{15:F6},{16:F6},{17:F7},{18:F7},{19:F7},{20:F7}",
-                tSec, frame, seq, unityRt,
-                hasData, EscapeCsv(jointSet.ToString()),
-                confidence, skeletonChanged,
-                bodyStateTime,
-                EscapeCsv(fidelityStr),
-                jointCount,
-                i,
-                EscapeCsv(jointName),
-                posValid, oriValid,
-                pose.Position.x, pose.Position.y, pose.Position.z,
-                pose.Orientation.x, pose.Orientation.y, pose.Orientation.z, pose.Orientation.w
-            ));
+            _sb.Clear();
+            _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(frame).Append(',');
+            _sb.Append(seq).Append(',');
+            _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(hasData).Append(',');
+            _sb.Append(EscapeCsv(jointSet.ToString())).Append(',');
+            _sb.Append(confidence.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(skeletonChanged).Append(',');
+            _sb.Append(bodyStateTime.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(EscapeCsv(fidelityStr)).Append(',');
+            _sb.Append(jointCount).Append(',');
+            _sb.Append(i).Append(',');
+            _sb.Append(EscapeCsv(jointName)).Append(',');
+            _sb.Append(posValid).Append(',');
+            _sb.Append(oriValid).Append(',');
+            _sb.Append(pose.Position.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Position.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Position.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Orientation.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Orientation.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Orientation.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pose.Orientation.w.ToString("F7", CultureInfo.InvariantCulture));
+
+            Enqueue(_sb.ToString());
         }
     }
 

@@ -27,6 +27,7 @@ public class EyeGazeLayer2 : MonoBehaviour
     Thread _writerThread;
     volatile bool _running;
     readonly ConcurrentQueue<string> _queue = new ConcurrentQueue<string>();
+    private StringBuilder _sb;
 
     int _sinceStart = 0;
     long _seq = 0;
@@ -39,6 +40,8 @@ public class EyeGazeLayer2 : MonoBehaviour
         if (warmupFrames < 0) warmupFrames = 0;
 
         InitWriter();
+
+        _sb = new StringBuilder(1 << 14);
 
         _running = true;
         _writerThread = new Thread(WriterLoop) { IsBackground = true, Name = "EyeGazeLayer2_Writer" };
@@ -109,7 +112,6 @@ public class EyeGazeLayer2 : MonoBehaviour
         Quaternion qT = Quaternion.identity;
         Vector3 dT = Vector3.forward;
 
-        // Head-local (still tracking space): inv(head) * gaze
         Vector3 pH = Vector3.zero;
         Quaternion qH = Quaternion.identity;
         Vector3 dH = Vector3.forward;
@@ -131,28 +133,53 @@ public class EyeGazeLayer2 : MonoBehaviour
             dH = (qH * Vector3.forward).normalized;
         }
 
-        string line = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7:F2}," +
-            "{8:F6},{9:F6},{10:F6},{11:F7},{12:F7},{13:F7},{14:F7},{15:F6},{16:F6},{17:F6}," +
-            "{18:F6},{19:F6},{20:F6},{21:F7},{22:F7},{23:F7},{24:F7},{25:F6},{26:F6},{27:F6}," +
-            "{28:F6},{29:F6},{30:F6},{31:F7},{32:F7},{33:F7},{34:F7},{35},{36},{37}",
-            tSec, frame, seq, unityRt,
-            eye,
-            hasData, isValid, conf,
+        _sb.Clear();
+        _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(frame).Append(',');
+        _sb.Append(seq).Append(',');
+        _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(eye).Append(',');
+        _sb.Append(hasData).Append(',');
+        _sb.Append(isValid).Append(',');
+        _sb.Append(conf.ToString("F2", CultureInfo.InvariantCulture)).Append(',');
 
-            // gaze tracking pose + dir
-            pT.x, pT.y, pT.z, qT.x, qT.y, qT.z, qT.w, dT.x, dT.y, dT.z,
+        // gaze tracking pose + dir
+        _sb.Append(pT.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pT.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pT.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qT.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qT.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qT.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qT.w.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dT.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dT.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dT.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
 
-            // gaze head-local pose + dir
-            pH.x, pH.y, pH.z, qH.x, qH.y, qH.z, qH.w, dH.x, dH.y, dH.z,
+        // gaze head-local pose + dir
+        _sb.Append(pH.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pH.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pH.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.w.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dH.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dH.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(dH.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
 
-            // head tracking pose
-            headP.x, headP.y, headP.z, headQ.x, headQ.y, headQ.z, headQ.w,
-            headPosValid, headOriValid, headPresent
-        );
+        // head tracking pose
+        _sb.Append(headP.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headP.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headP.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headQ.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headQ.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headQ.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headQ.w.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(headPosValid).Append(',');
+        _sb.Append(headOriValid).Append(',');
+        _sb.Append(headPresent);
 
-        _queue.Enqueue(line);
+        _queue.Enqueue(_sb.ToString());
     }
 
     void InitWriter()
@@ -206,7 +233,7 @@ public class EyeGazeLayer2 : MonoBehaviour
         _running = false;
         try { _writerThread?.Join(500); } catch { }
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
-        _writer = null;
+        _sb = null;
         Debug.Log("[EyeL2] CSV logger closed: " + _filePath);
     }
 

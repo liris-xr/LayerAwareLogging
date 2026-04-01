@@ -9,7 +9,6 @@ using System.Collections;
 using UnityEngine;
 using Meta.XR.Movement.Retargeting;
 
-[DefaultExecutionOrder(10000)]
 public class BodyPoseLayer3 : MonoBehaviour
 {
     [Header("Source (Layer 3)")]
@@ -48,6 +47,8 @@ public class BodyPoseLayer3 : MonoBehaviour
     private int _sinceStart;
     private long _seq;
 
+    private StringBuilder _sb;
+
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
@@ -64,6 +65,9 @@ public class BodyPoseLayer3 : MonoBehaviour
 
         CacheJoints();
         InitWriter();
+
+        // allocate builder once with a generous initial capacity
+        _sb = new StringBuilder(1 << 14);
 
         _running = true;
         _writerThread = new Thread(WriterLoop)
@@ -149,16 +153,20 @@ public class BodyPoseLayer3 : MonoBehaviour
 
             if (!tr)
             {
-                Enqueue(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8},NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA",
-                    tSec, frame, seq, unityRt,
-                    0,                 // hasData
-                    bodyValid,
-                    EscapeCsv(avatarName),
-                    EscapeCsv(joint.ToString()),
-                    i
-                ));
+                _sb.Clear();
+                _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(frame).Append(',');
+                _sb.Append(seq).Append(',');
+                _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(0).Append(','); // hasData
+                _sb.Append(bodyValid).Append(',');
+                _sb.Append(EscapeCsv(avatarName)).Append(',');
+                _sb.Append(EscapeCsv(joint.ToString())).Append(',');
+                _sb.Append(i);
+                // append 14 NA fields (pxW..qwW, pxH..qwH)
+                for (int k = 0; k < 14; k++) _sb.Append(",NA");
+
+                Enqueue(_sb.ToString());
                 continue;
             }
 
@@ -170,24 +178,37 @@ public class BodyPoseLayer3 : MonoBehaviour
             Vector3 pH = invHipsRot * (pW - hipsPos);
             Quaternion qH = invHipsRot * qW;
 
-            Enqueue(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8}," +
-                "{9:F6},{10:F6},{11:F6},{12:F7},{13:F7},{14:F7},{15:F7}," +
-                "{16:F6},{17:F6},{18:F6},{19:F7},{20:F7},{21:F7},{22:F7}",
-                tSec, frame, seq, unityRt,
-                1,                 // hasData
-                bodyValid,
-                EscapeCsv(avatarName),
-                EscapeCsv(joint.ToString()),
-                i,
-                // world
-                pW.x, pW.y, pW.z,
-                qW.x, qW.y, qW.z, qW.w,
-                // hips-local
-                pH.x, pH.y, pH.z,
-                qH.x, qH.y, qH.z, qH.w
-            ));
+            _sb.Clear();
+            _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(frame).Append(',');
+            _sb.Append(seq).Append(',');
+            _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(1).Append(','); // hasData
+            _sb.Append(bodyValid).Append(',');
+            _sb.Append(EscapeCsv(avatarName)).Append(',');
+            _sb.Append(EscapeCsv(joint.ToString())).Append(',');
+            _sb.Append(i).Append(',');
+
+            // world position
+            _sb.Append(pW.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pW.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pW.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            // world rotation
+            _sb.Append(qW.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qW.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qW.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qW.w.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            // hips-local position
+            _sb.Append(pH.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pH.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(pH.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+            // hips-local rotation
+            _sb.Append(qH.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qH.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qH.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+            _sb.Append(qH.w.ToString("F7", CultureInfo.InvariantCulture));
+
+            Enqueue(_sb.ToString());
         }
     }
 
@@ -201,7 +222,6 @@ public class BodyPoseLayer3 : MonoBehaviour
             new FileStream(_filePath, FileMode.Create, FileAccess.Write, FileShare.Read),
             new UTF8Encoding(false), 1 << 16);
 
-        // Single header row, no comment lines in CSV
         _writer.WriteLine(
             "tSec,frame,seq,unityRealtimeSec," +
             "hasData,bodyValid,avatarName,jointName,jointIndex," +
@@ -250,6 +270,8 @@ public class BodyPoseLayer3 : MonoBehaviour
         try { _writerThread?.Join(500); } catch { }
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+
+        _sb = null;
 
         Debug.Log("[Body/L3] CSV closed: " + _filePath);
     }

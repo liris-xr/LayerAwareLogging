@@ -46,10 +46,14 @@ public class EyePoseLayer3 : MonoBehaviour
     // warn once if there are no OVREyeGaze components in scene
     bool _noOVREyeGazeWarningLogged;
 
+    private StringBuilder _sb;
+
     void OnEnable()
     {
         CacheOVREyeGazeComponents();
         InitWriter();
+
+        _sb = new StringBuilder(1 << 14);
 
         _running = true;
         _writerThread = new Thread(WriterLoop) { IsBackground = true, Name = "EyeLayer3_Writer" };
@@ -143,19 +147,26 @@ public class EyePoseLayer3 : MonoBehaviour
             qH = rotW;
         }
 
-        string line = string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7:F3}," +
-            "{8:F6},{9:F6},{10:F6},{11:F7},{12:F7},{13:F7},{14:F7}",
-            tSec, frame, seq, unityRt,
-            eye, hasData, isValid, conf,
-            // head-local pos
-            pH.x, pH.y, pH.z,
-            // head-local rot
-            qH.x, qH.y, qH.z, qH.w
-        );
+        _sb.Clear();
+        _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(frame).Append(',');
+        _sb.Append(seq).Append(',');
+        _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(eye).Append(',');
+        _sb.Append(hasData).Append(',');
+        _sb.Append(isValid).Append(',');
+        _sb.Append(conf.ToString("F3", CultureInfo.InvariantCulture)).Append(',');
+        // head-local pos
+        _sb.Append(pH.x.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pH.y.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(pH.z.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        // head-local rot
+        _sb.Append(qH.x.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.y.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.z.ToString("F7", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(qH.w.ToString("F7", CultureInfo.InvariantCulture));
 
-        _queue.Enqueue(line);
+        _queue.Enqueue(_sb.ToString());
     }
 
     void InitWriter()
@@ -207,6 +218,7 @@ public class EyePoseLayer3 : MonoBehaviour
         try { _writerThread?.Join(500); } catch { }
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+        _sb = null;
     }
 
     double MasterClockSeconds()

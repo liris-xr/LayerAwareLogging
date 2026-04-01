@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 
-[DefaultExecutionOrder(20000)] 
 public class FaceExprLayer3 : MonoBehaviour
 {
     public SkinnedMeshRenderer[] meshes;
@@ -32,6 +31,8 @@ public class FaceExprLayer3 : MonoBehaviour
     int _sinceStart;
     long _seq;
 
+    private StringBuilder _sb;
+
     void OnEnable()
     {
         if (sampleEveryNFrames < 1) sampleEveryNFrames = 1;
@@ -50,6 +51,8 @@ public class FaceExprLayer3 : MonoBehaviour
         }
 
         InitWriter();
+
+        _sb = new StringBuilder(1 << 14);
 
         _running = true;
         _writerThread = new Thread(WriterLoop) { IsBackground = true, Name = "FaceExprLayer3_Writer" };
@@ -95,38 +98,41 @@ public class FaceExprLayer3 : MonoBehaviour
             for (int b = 0; b < bsCount; b++)
             {
                 string rawName = mesh.GetBlendShapeName(b) ?? ("BS" + b);
-                // Meta sample code strips prefix after last '.', do the same so names match FaceDriver logs/debug.
                 int dot = rawName.LastIndexOf(".", StringComparison.Ordinal);
                 string bsName = dot >= 0 ? rawName.Substring(dot + 1) : rawName;
 
                 float w = smr.GetBlendShapeWeight(b); // 0..100 typically
 
-                Enqueue(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0:F6},{1},{2},{3:F6},{4},{5},{6},{7},{8:F6},{9}",
-                    tSec, frame, seq, unityRt,
-                    m,
-                    EscapeCsv(smr.name),
-                    bsCount,
-                    b,
-                    EscapeCsv(bsName),
-                    w
-                ));
+                _sb.Clear();
+                _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(frame).Append(',');
+                _sb.Append(seq).Append(',');
+                _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+                _sb.Append(m).Append(',');
+                _sb.Append(EscapeCsv(smr.name)).Append(',');
+                _sb.Append(bsCount).Append(',');
+                _sb.Append(b).Append(',');
+                _sb.Append(EscapeCsv(bsName)).Append(',');
+                _sb.Append(w.ToString("F6", CultureInfo.InvariantCulture));
+
+                Enqueue(_sb.ToString());
             }
         }
     }
 
     void WriteNoData(double tSec, int frame, long seq, double unityRt, string reason, int meshIndex, string meshName)
     {
-        Enqueue(string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F6},{1},{2},{3:F6},{4},{5},{6},NA,NA,NA",
-            tSec, frame, seq, unityRt,
-            EscapeCsv(reason),
-            meshIndex,
-            EscapeCsv(meshName),
-            -1
-        ));
+        _sb.Clear();
+        _sb.Append(tSec.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(frame).Append(',');
+        _sb.Append(seq).Append(',');
+        _sb.Append(unityRt.ToString("F6", CultureInfo.InvariantCulture)).Append(',');
+        _sb.Append(EscapeCsv(reason)).Append(',');
+        _sb.Append(meshIndex).Append(',');
+        _sb.Append(EscapeCsv(meshName)).Append(',');
+        _sb.Append("NA,NA,NA");
+
+        Enqueue(_sb.ToString());
     }
 
     void InitWriter()
@@ -181,6 +187,7 @@ public class FaceExprLayer3 : MonoBehaviour
         try { _writerThread?.Join(500); } catch { }
         try { _writer?.Flush(); _writer?.Dispose(); } catch { }
         _writer = null;
+        _sb = null;
 
         Debug.Log("[Face/L3] CSV closed: " + _filePath);
     }

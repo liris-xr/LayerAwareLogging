@@ -909,6 +909,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1070385754}
+    - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1070385761}
+    - targetCorrespondingSourceObject: {fileID: 7904580889813928459, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1070385760}
   m_SourcePrefab: {fileID: 100100000, guid: 8f60065df164ffa40b77cad3c7dc805e, type: 3}
 --- !u!4 &190110477 stripped
 Transform:
@@ -6566,6 +6572,46 @@ MonoBehaviour:
   sampleEveryNFrames: 1
   warmupFrames: 30
   jointSet: 1
+  step: -1
+  preferOvrClock: 1
+  sessionTag: session0
+  flushEveryNLines: 400
+--- !u!114 &1070385760
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 142418668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d454b24d68bb0842b64539ef9110aa7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mode: 1
+  headWorld: {fileID: 747421260}
+  trackingSpaceRoot: {fileID: 2122458646}
+  warmupFrames: 30
+  sampleEveryNFrames: 1
+  step: -1
+  preferOvrClock: 1
+  confidenceThreshold: 0.5
+  sessionTag: session0
+  flushEveryNLines: 400
+--- !u!114 &1070385761
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 142418668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10af4c95d4d12314593b7d6a7200eb1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  sampleEveryNFrames: 1
+  warmupFrames: 30
   step: -1
   preferOvrClock: 1
   sessionTag: session0
@@ -12594,8 +12640,6 @@ GameObject:
   - component: {fileID: 2122458644}
   - component: {fileID: 2122458643}
   - component: {fileID: 2122458642}
-  - component: {fileID: 2122458647}
-  - component: {fileID: 2122458648}
   m_Layer: 0
   m_Name: '[BuildingBlock] Camera Rig'
   m_TagString: Untagged
@@ -12759,46 +12803,6 @@ Transform:
   - {fileID: 1497249961}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2122458647
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2122458641}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 10af4c95d4d12314593b7d6a7200eb1c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  sampleEveryNFrames: 1
-  warmupFrames: 30
-  step: -1
-  preferOvrClock: 1
-  sessionTag: session0
-  flushEveryNLines: 400
---- !u!114 &2122458648
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2122458641}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0d454b24d68bb0842b64539ef9110aa7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  mode: 1
-  headWorld: {fileID: 747421260}
-  trackingSpaceRoot: {fileID: 2122458646}
-  warmupFrames: 30
-  sampleEveryNFrames: 1
-  step: -1
-  preferOvrClock: 1
-  confidenceThreshold: 0.5
-  sessionTag: session0
-  flushEveryNLines: 400
 --- !u!1 &2132587784
 GameObject:
   m_ObjectHideFlags: 0
